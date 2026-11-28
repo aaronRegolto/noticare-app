@@ -22,6 +22,7 @@ import __NOTICARE_PACKAGE__.bridge.BlockedHistoryRecord
 import __NOTICARE_PACKAGE__.bridge.EncryptedCommunityReportQueue
 import __NOTICARE_PACKAGE__.bridge.EncryptedHistoryStore
 import __NOTICARE_PACKAGE__.bridge.EncryptedTelemetryQueue
+import __NOTICARE_PACKAGE__.bridge.EvidenceSpan
 import __NOTICARE_PACKAGE__.bridge.ExtractedUrl
 import __NOTICARE_PACKAGE__.bridge.MessageTranslator
 import __NOTICARE_PACKAGE__.bridge.MessageCategories
@@ -661,6 +662,7 @@ class NotificationListenerModule(
     putString("message", record.message)
     putArray("reasons", reasonsArray(record.reasons))
     putArray("urls", urlsArray(record.urls))
+    putArray("highlights", highlightsArray(record.highlights))
     putString("originalSmsNotice", if (record.blocked)
       "NotiCare suppressed this notification. It did not delete the original SMS from your Messages app."
       else "Captured from your Messages app notification. NotiCare did not suppress this notification or delete the original SMS.")
@@ -675,15 +677,17 @@ class NotificationListenerModule(
     })
     putArray("urls", urlsArray(result.urls))
     putString("ruleVersion", result.ruleVersion)
-    putArray("highlights", Arguments.createArray().apply {
-      result.highlights.forEach { span ->
-        pushMap(Arguments.createMap().apply {
-          putInt("start", span.start)
-          putInt("end", span.end)
-          putString("reasonCode", span.reasonCode)
-        })
-      }
-    })
+    putArray("highlights", highlightsArray(result.highlights))
+  }
+
+  private fun highlightsArray(highlights: List<EvidenceSpan>): WritableArray = Arguments.createArray().apply {
+    highlights.forEach { span ->
+      pushMap(Arguments.createMap().apply {
+        putInt("start", span.start)
+        putInt("end", span.end)
+        putString("reasonCode", span.reasonCode)
+      })
+    }
   }
 
   private fun reasonsArray(reasons: List<ThreatReason>): WritableArray = Arguments.createArray().apply {

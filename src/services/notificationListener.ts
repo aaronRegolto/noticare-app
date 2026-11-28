@@ -1,6 +1,6 @@
 import { NativeModules, Platform } from 'react-native';
 
-import { finalizeThreatResult } from '@/src/features/detection';
+import { finalizeThreatResult, type EvidenceSpan } from '@/src/features/detection';
 import { categoriesForCodes, type MessageCategory } from '@/src/features/messages/categories';
 
 export type MonitoringState = 'active' | 'off' | 'permission_required' | 'service_disconnected' | 'sms_app_unavailable';
@@ -101,6 +101,7 @@ export type HistoryRecord = HistorySummary & {
   message: string;
   reasons: ThreatReason[];
   urls: ExtractedUrl[];
+  highlights?: EvidenceSpan[];
   originalSmsNotice: string;
 };
 

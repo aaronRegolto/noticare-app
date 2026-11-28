@@ -19,6 +19,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { HighlightedMessage, ScoreBreakdown } from '@/src/components/score-breakdown';
 import { BrandLogo } from '@/src/components/brand-logo';
 import { evaluateThreat, type ThreatLevel, type ThreatResult } from '@/src/features/detection';
+import { createReasonColorMap } from '@/src/features/detection/highlight-colors';
 import { localizeReason, type WarningCopy } from '@/src/features/translation';
 import {
   COMMUNITY_REPORT_DAILY_LIMIT,
@@ -152,7 +153,12 @@ function ResultCard({
       <Text style={styles.scoreExplanation}>{scored.explanation}</Text>
       <Text style={styles.scoreExplanation}>{scored.communityLine}</Text>
       {result.level !== 'safe' ? (
-        <HighlightedMessage message={message} highlights={result.highlights ?? []} colors={colors} />
+        <HighlightedMessage
+          message={message}
+          highlights={result.highlights ?? []}
+          colors={colors}
+          reasonColors={createReasonColorMap(result.reasons.map((reason) => reason.code))}
+        />
       ) : null}
       <Text style={styles.resultSectionTitle}>{copy.howScoreCalculated}</Text>
       <ScoreBreakdown

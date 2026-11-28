@@ -54,6 +54,7 @@ object EncryptedHistoryStore {
     message: String,
     reasons: List<ThreatReason>,
     urls: List<ExtractedUrl>,
+    highlights: List<EvidenceSpan> = emptyList(),
     sourcePackage: String,
     ruleVersion: String,
     level: ThreatLevel,
@@ -74,6 +75,7 @@ object EncryptedHistoryStore {
         redactedPreview = redactedPreview(),
         reasons = reasons,
         urls = urls,
+        highlights = highlights,
         sourcePackage = sourcePackage,
         ruleVersion = ruleVersion,
         level = level,
@@ -355,6 +357,15 @@ object EncryptedHistoryStore {
         })
       }
     })
+    put("highlights", JSONArray().apply {
+      record.highlights.forEach { span ->
+        put(JSONObject().apply {
+          put("start", span.start)
+          put("end", span.end)
+          put("reasonCode", span.reasonCode)
+        })
+      }
+    })
   }
 
   private fun recordFromJson(json: JSONObject?): BlockedHistoryRecord? {
@@ -378,6 +389,7 @@ object EncryptedHistoryStore {
       redactedPreview = json.optString("redactedPreview").takeIf { it.isNotBlank() } ?: redactedPreview(),
       reasons = reasonsFromJson(json.optJSONArray("reasons")),
       urls = urlsFromJson(json.optJSONArray("urls")),
+      highlights = highlightsFromJson(json.optJSONArray("highlights"), message.length),
       sourcePackage = json.optString("sourcePackage"),
       ruleVersion = json.optString("ruleVersion", SmishingEvaluator.RULE_VERSION),
     ))
@@ -419,6 +431,18 @@ object EncryptedHistoryStore {
           indicators = indicators,
         ),
       )
+    }
+  }
+
+  private fun highlightsFromJson(array: JSONArray?, messageLength: Int): List<EvidenceSpan> = buildList {
+    if (array == null) return@buildList
+    for (index in 0 until array.length()) {
+      val item = array.optJSONObject(index) ?: continue
+      val start = item.optInt("start", -1)
+      val end = item.optInt("end", -1)
+      val reasonCode = item.optString("reasonCode")
+      if (start < 0 || end <= start || end > messageLength || reasonCode.isBlank()) continue
+      add(EvidenceSpan(start, end, reasonCode))
     }
   }
 

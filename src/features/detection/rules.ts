@@ -6,7 +6,7 @@ import type { DetectionRuleBundle } from './types';
  * We intentionally score combinations, rather than a brand name or one keyword alone.
  */
 export const DETECTION_RULE_BUNDLE: DetectionRuleBundle = {
-  version: '2026.10.26',
+  version: '2026.11.29',
   scoreCap: 100,
   thresholds: {
     suspicious: 1,
@@ -39,6 +39,18 @@ export const DETECTION_RULE_BUNDLE: DetectionRuleBundle = {
         String.raw`\b(?:i[-\s]?confirm|iconfirm|i[-\s]?update|iupdate|i[-\s]?verify|iverify|isumite|ibigay|ipadala|ilagay)\s+(?:(?:ang|yung|iyong|inyong|mo)\s+){0,3}(?:[a-z]+\s+(?:at|and)\s+)?(?:bank\s+details|atm\s+card|card\s+(?:number|details)|personal\s+(?:data|details|info(?:rmation)?)|m?pin|otp|password|cvv)\b`,
         // "signing in to your e-wallet"
         String.raw`\b(?:sign(?:ing)?\s+in|log(?:ging)?\s+in|login)\s+(?:to|into|sa)\s+(?:your\s+|ang\s+(?:iyong\s+)?)?(?:e[-\s]?wallet|wallet|online\s+banking|bank\s+account|gcash|maya)\b(?!\s+app)`,
+      ],
+    },
+    {
+      code: 'personal-information-request',
+      label: 'Request for personal information',
+      description: 'The message asks you to provide personal details such as your name, address, or phone number.',
+      weight: 0,
+      signals: ['personal-information-request'],
+      patterns: [
+        String.raw`\b(?:please\s+)?(?:provide|submit|send|share|give|enter|confirm|update)\s+(?:(?:us|me)\s+)?(?:(?:your|the)\s+)?(?:personal\s+)?(?:details?|information|data|particulars)\b`,
+        String.raw`\b(?:please\s+)?(?:provide|submit|send|share|give)\s+(?:(?:us|me)\s+)?(?:(?:your|the)\s+)?(?:full\s+name|first\s+and\s+last\s+name|address|phone(?:\s+number)?|mobile\s+number|contact\s+details?)\b`,
+        String.raw`\b(?:pakibigay|paki[-\s]?send|ibigay|ipadala|isumite|ibahagi|ilagay|magbigay)\s+(?:(?:sa\s+amin|mo|ninyo|ang|iyong|inyong)\s+){0,3}(?:personal\s+)?(?:detalye(?:\s+ng\s+(?:sarili|contact))?|impormasyon|datos|pangalan|address|numero\s+ng\s+telepono|telepono)\b`,
       ],
     },
     {
@@ -100,11 +112,13 @@ export const DETECTION_RULE_BUNDLE: DetectionRuleBundle = {
       weight: 18,
       signals: ['prize-or-reward-bait'],
       patterns: [
-        String.raw`\b(?:you(?:'| a)?ve\s+won|winner|claim\s+(?:your\s+)?(?:prize|reward)|free\s+(?:cash|load|gift)|lucky\s+winner)\b`,
+        String.raw`\b(?:you(?:'| a)?ve\s+won|(?:lucky|selected|grand|raffle|lottery|contest|promo)\s+winner|claim\s+(?:(?:your|the)\s+)?(?:prize|reward)|free\s+(?:cash|load|gift))\b`,
         String.raw`\b(?:nanalo\s+ka|i[-\s]?claim|iclaim)\s+(?:ang\s+)?(?:premyo|reward|prize)\b`,
         String.raw`\b(?:libreng\s+(?:load|cash|pera|voucher|gift|regalo)|swerte\s+mong\s+nanalo)\b`,
         // A won amount or item: "Nanalo ka ng PHP 50,000", "You won a new phone"
         String.raw`\b(?:nanalo\s+ka(?:\s+ng)?|you(?:'ve|\s+have)?\s+won)\s+(?:(?:php|p|₱|rs\.?|usd|\$)\s?\d[\d,]*|\d{1,3}(?:,\d{3})+|\d{4,}|(?:a|an)\s+(?:new\s+)?(?:phone|iphone|car|motorcycle|house|laptop|prize|reward|gift))`,
+        String.raw`\b(?:ikaw\s+(?:ay\s+)?nanalo|nanalo\s+ka)(?:\s+ng)?\s+(?:(?:php|p|₱|rs\.?|usd|\$)\s?\d[\d,]*|\d{1,3}(?:,\d{3})+|\d{4,})\b`,
+        String.raw`\b(?:maa?ri|pwede|puwede)\s+(?:mo|ninyo)\s+(?:ito\s+)?i[-\s]?claim\b`,
         String.raw`\b(?:lottery|raffle|promo|anniversary|loyalty)\s+(?:prize|winner|reward)\b`,
         String.raw`\b(?:(?:mobile\s+)?number|sim)\s+(?:has\s+)?won\b`,
         String.raw`\bclaim\s+(?:your\s+)?free\b`,
@@ -402,6 +416,13 @@ export const DETECTION_RULE_BUNDLE: DetectionRuleBundle = {
       description: 'A prize, refund, parcel, bill, or aid claim is paired with a link.',
       weight: 15,
       requiresAll: ['bait', 'url'],
+    },
+    {
+      code: 'prize-personal-information-combination',
+      label: 'Prize claim requesting personal information',
+      description: 'A prize, refund, or other bait is paired with a request for personal information.',
+      weight: 25,
+      requiresAll: ['bait', 'personal-information-request'],
     },
     {
       code: 'credential-urgency-combination',

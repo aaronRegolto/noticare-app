@@ -23,7 +23,13 @@ enum class UrlReason {
  * The result of checking one URL: a verdict, the reason, and the detail that reason refers to
  * (the shortener host, IP address, domain ending, or imitated brand), if any.
  */
-data class UrlCheckResult(val verdict: UrlVerdict, val reason: UrlReason, val detail: String? = null)
+data class UrlCheckResult(
+    val verdict: UrlVerdict,
+    val reason: UrlReason,
+    val detail: String? = null,
+    /** A nested redirect destination, when the input URL wraps another link. */
+    val effectiveUrl: String? = null,
+)
 
 /**
  * Something that can look at a URL and decide how risky it is.

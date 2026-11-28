@@ -552,4 +552,32 @@ export const DETECTION_CORPUS: readonly DetectionCorpusCase[] = [
     expectedReasonCodes: ['account-warning', 'url-shortener', 'account-link-combination'],
     expectedUrlCount: 1,
   },
+  {
+    id: 'tagalog-prize-personal-details',
+    family: 'tagalog-phishing',
+    message:
+      'Magandanng araw, ikaw ay nanalo ng ₱50,000 cash, maari mo itong iclaim sa pinaka malapit na palawan pawn shop, please provide your personal details for confirmation.\n\nFull Name:\nAddress:\nPhone Number:',
+    expectedLevel: 'suspicious',
+    expectedReasonCodes: [
+      'prize-or-reward-bait',
+      'personal-information-request',
+      'prize-personal-information-combination',
+    ],
+  },
+  {
+    id: 'legitimate-personal-details-request',
+    family: 'legitimate',
+    message:
+      'School enrollment: please provide your personal details for confirmation. Full Name, Address, and Phone Number are needed for the class list.',
+    expectedLevel: 'safe',
+    expectedReasonCodes: ['personal-information-request'],
+  },
+  {
+    id: 'legitimate-group-chat-winner-and-details',
+    family: 'legitimate',
+    message:
+      'In our GC, Maria is the winner of the school quiz. Cash, please send us your full name and address for the class list.',
+    expectedLevel: 'safe',
+    expectedReasonCodes: ['personal-information-request'],
+  },
 ] as const;

@@ -27,4 +27,14 @@ describe('normalizedCommunityPercentages', () => {
     expect(normalizedCommunityPercentages([98, 1, 1])).toEqual([98, 1, 1]);
     expect(normalizedCommunityPercentages([0, 0, 0])).toEqual([0, 0, 0]);
   });
+
+  it('keeps percentages valid for invalid and extremely large counts', () => {
+    expect(normalizedCommunityPercentages([Number.MAX_VALUE, Number.MAX_VALUE, Number.MAX_VALUE])).toEqual([
+      34, 33, 33,
+    ]);
+    expect(normalizedCommunityPercentages([Number.NaN, Number.POSITIVE_INFINITY, -1])).toEqual([0, 0, 0]);
+    const percentages = normalizedCommunityPercentages([Number.MAX_VALUE, 1, 1]);
+    expect(percentages.every((value) => value >= 0 && value <= 100)).toBe(true);
+    expect(percentages.reduce((sum, value) => sum + value, 0)).toBe(100);
+  });
 });

@@ -93,7 +93,10 @@ class SmishingEvaluatorParityTest {
       Case("tagalog-ip-credential-request", "Ibigay ang OTP mo ngayon sa http://192.0.2.99/verify", ThreatLevel.DANGEROUS),
       Case("parcel-payment-port", "Package held. Pay immediately at https://secure.delivery.example.com:8080/payment", ThreatLevel.DANGEROUS),
       Case("leet-obfuscated-credential-phishing", "V3rify your acc0unt and s3nd your 0TP now at https://bit.ly/check", ThreatLevel.DANGEROUS),
-      Case("url-surrounded-by-punctuation", "Your account is suspended (https://bit.ly/restore). Verify now!", ThreatLevel.DANGEROUS)
+      Case("url-surrounded-by-punctuation", "Your account is suspended (https://bit.ly/restore). Verify now!", ThreatLevel.DANGEROUS),
+      Case("tagalog-prize-personal-details", "Magandanng araw, ikaw ay nanalo ng ₱50,000 cash, maari mo itong iclaim sa pinaka malapit na palawan pawn shop, please provide your personal details for confirmation.\n\nFull Name:\nAddress:\nPhone Number:", ThreatLevel.SUSPICIOUS),
+      Case("legitimate-personal-details-request", "School enrollment: please provide your personal details for confirmation. Full Name, Address, and Phone Number are needed for the class list.", ThreatLevel.SAFE),
+      Case("legitimate-group-chat-winner-and-details", "In our GC, Maria is the winner of the school quiz. Cash, please send us your full name and address for the class list.", ThreatLevel.SAFE)
   )
 
   @Test
@@ -136,7 +139,7 @@ class SmishingEvaluatorParityTest {
 
     assertEquals(
       "Kotlin evaluator output differs from the TypeScript rule-bundle corpus: $canonical",
-      "6c1d175800fe0cbfc4a8ccef59e276bfdce2774dd5e64335320cd7949a1f9324",
+      "e91e088c17906868ae545312df61e597f074f832684efeae1076ad67dd51236f",
       actualDigest,
     )
   }
@@ -180,7 +183,21 @@ class SmishingEvaluatorParityTest {
 
   @Test
   fun reportsTheSameVersionAsTheTypeScriptRuleBundle() {
-    assertEquals("2026.10.26", SmishingEvaluator.RULE_VERSION)
+    assertEquals("2026.11.29", SmishingEvaluator.RULE_VERSION)
+  }
+
+  @Test
+  fun equivalentPrizeAndPersonalInformationWordingKeepsTheSameScore() {
+    val variants = listOf(
+      "Magandang araw, ikaw ay nanalo ng ₱50,000 cash, maari mo na itong iclaim sa pinaka malapit na palawan pawnshop, please provide your personal details for confirmation.\n\nFull Name:\nAddress:\nPhone Number:",
+      "Magandang araw, ikaw ay nanalo ng ₱50,000 cash, maari mo itong iclaim sa pinaka malapit na palawan pawn shop, please provide your personal details for confirmation.\n\nFull Name:\nAddress:\nPhone Number:",
+    )
+    val results = variants.map(SmishingEvaluator::evaluate)
+    assertEquals(listOf(43, 43), results.map { it.score })
+    results.forEach { result ->
+      assertEquals(true, result.reasons.any { it.code == "personal-information-request" })
+      assertEquals(true, result.reasons.any { it.code == "prize-personal-information-combination" })
+    }
   }
 
   /** Mirrors high-risk phishing regressions, including authority impersonation and asset-freeze threats. */

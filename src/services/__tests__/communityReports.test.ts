@@ -151,6 +151,7 @@ test('viral phishing ranking returns message previews and detection sources with
         message_preview: 'Your account needs verification at [link].',
         detected_in: ['messages', 'messenger'],
         report_count: 4,
+        risk_score: 78,
         sample_sender: 'Sender',
         message_received_at: '2026-11-24T10:00:00.000Z',
         message_text: 'private phishing text',
@@ -164,9 +165,47 @@ test('viral phishing ranking returns message previews and detection sources with
       messagePreview: 'Your account needs verification at [link].',
       detectedIn: ['messages', 'messenger'],
       reportCount: 4,
+      riskScore: 78,
     },
   ]);
   expect(rpc).toHaveBeenCalledWith('get_viral_phishing_message_ranking', { p_limit: 10, p_source: 'realtime' });
+});
+
+test('viral phishing ranking infers Manual Scan for older manual reports without a recorded app', async () => {
+  rpc.mockResolvedValueOnce({
+    data: [
+      {
+        report_id: 'report-manual-legacy',
+        message_preview: 'A reported message.',
+        detected_in: ['unknown'],
+        report_count: 1,
+        risk_score: null,
+      },
+    ],
+    error: null,
+  });
+
+  const [entry] = await getViralPhishingRanking('manual');
+  expect(entry.detectedIn).toEqual(['manual']);
+  expect(entry.riskScore).toBeNull();
+});
+
+test('viral phishing ranking prefers recorded apps over unknown legacy sources', async () => {
+  rpc.mockResolvedValueOnce({
+    data: [
+      {
+        report_id: 'report-realtime-legacy',
+        message_preview: 'A reported message.',
+        detected_in: ['unknown', 'messenger'],
+        report_count: 1,
+      },
+    ],
+    error: null,
+  });
+
+  const [entry] = await getViralPhishingRanking('realtime');
+  expect(entry.detectedIn).toEqual(['messenger']);
+  expect(entry.riskScore).toBeNull();
 });
 
 test('viral phishing ranking does not fall back to an older RPC that exposes sender metadata', async () => {

@@ -56,7 +56,7 @@ type ViralState = {
   error: string | null;
 };
 
-function detectedInLabel(source: CommunityDetectedIn) {
+function detectedInLabel(source: CommunityDetectedIn, reportSource: ReportSource) {
   switch (source) {
     case 'manual':
       return 'Manual Scan';
@@ -65,7 +65,7 @@ function detectedInLabel(source: CommunityDetectedIn) {
     case 'messenger':
       return 'Messenger';
     case 'unknown':
-      return 'Unknown app';
+      return reportSource === 'realtime' ? 'Messages or Messenger (app not recorded)' : 'Manual Scan';
   }
 }
 
@@ -435,15 +435,6 @@ export default function DashboardScreen() {
             <Text style={styles.brand}>NotiCare</Text>
           </View>
           <Pressable
-            onPress={() => router.push('/community' as never)}
-            accessibilityRole="button"
-            accessibilityLabel="Open community notifications"
-            style={styles.menuButton}
-            hitSlop={10}
-          >
-            <Ionicons name="notifications-outline" color="#fff" size={25} />
-          </Pressable>
-          <Pressable
             ref={settingsButtonRef}
             onPress={() => router.push('/settings')}
             accessibilityRole="button"
@@ -655,9 +646,13 @@ export default function DashboardScreen() {
                           <Text numberOfLines={5} style={styles.viralMessage}>
                             {entry.messagePreview}
                           </Text>
+                          <Text style={styles.viralRiskScore}>
+                            {entry.riskScore == null ? 'Risk score unavailable' : `Risk score ${entry.riskScore}/100`}
+                          </Text>
                           <Text style={styles.viralMeta}>
-                            Detected in {entry.detectedIn.map(detectedInLabel).join(', ')} · Reported by{' '}
-                            {entry.reportCount} {entry.reportCount === 1 ? 'user' : 'users'}
+                            Detected in{' '}
+                            {entry.detectedIn.map((source) => detectedInLabel(source, viralSource)).join(', ')} ·
+                            Reported by {entry.reportCount} {entry.reportCount === 1 ? 'user' : 'users'}
                           </Text>
                         </View>
                       </View>
@@ -683,8 +678,8 @@ export default function DashboardScreen() {
             </View>
             <View style={styles.matrixBody}>
               <Text style={styles.aggregateNotice}>
-                Reported messages appear with links and contact details redacted. Sender names are never shown; the
-                detecting app is identified when known.
+                Tap to view the anonymous report feed. Links and contact details are redacted; sender names are never
+                shown. Enable alerts on that page to receive generic notifications when other users report a message.
               </Text>
             </View>
           </Pressable>
@@ -863,6 +858,7 @@ function createStyles(colors: ThemeColors) {
     },
     viralRankText: { color: colors.textSecondary, fontWeight: '800', fontSize: 11 },
     viralMessage: { color: colors.textPrimary, fontSize: 13, lineHeight: 18 },
+    viralRiskScore: { color: colors.textSecondary, fontSize: 11, fontWeight: '700', marginTop: 5 },
     viralMeta: { color: colors.textMuted, fontSize: 11, marginTop: 4 },
     summaryCards: { flexDirection: 'row', gap: 8, marginTop: 13 },
     summaryCard: { flex: 1, padding: 10, borderRadius: 10, borderWidth: 1, minHeight: 112 },

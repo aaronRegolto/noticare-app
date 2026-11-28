@@ -72,6 +72,46 @@ class NotificationInputTest {
     assertEquals(threat, NotificationInput.select(true, threat, null, null, emptyList(), "messenger"))
   }
 
+  @Test fun messengerFlagsPrizeAndPersonalDataRequestsWithoutFlaggingOrdinaryGroupChatNames() {
+    val prizeScam = """
+      Magandanng araw, ikaw ay nanalo ng ₱50,000 cash, maari mo itong iclaim sa pinaka malapit na palawan pawn shop, please provide your personal details for confirmation.
+
+      Full Name:
+      Address:
+      Phone Number:
+    """.trimIndent()
+    val ordinaryGroupMessage =
+      "In our GC, Maria is the winner of the school quiz. Cash, please send us your full name and address for the class list."
+
+    assertEquals(ThreatLevel.SUSPICIOUS, SmishingEvaluator.evaluate(prizeScam).level)
+    assertEquals(prizeScam, NotificationInput.select(true, prizeScam, null, null, emptyList(), "messenger"))
+    assertEquals(ThreatLevel.SAFE, SmishingEvaluator.evaluate(ordinaryGroupMessage).level)
+    assertNull(NotificationInput.select(true, ordinaryGroupMessage, null, null, emptyList(), "messenger"))
+  }
+
+  @Test fun groupConversationSenderUsesTheGroupTitleForBlocking() {
+    assertEquals(
+      "Family GC",
+      NotificationInput.selectSender(
+        isGroupConversation = true,
+        messagingStyleSender = "Juan",
+        titleBig = "Juan",
+        title = "Juan",
+        conversationTitle = "Family GC",
+      ),
+    )
+    assertEquals(
+      "Juan",
+      NotificationInput.selectSender(
+        isGroupConversation = true,
+        messagingStyleSender = "Juan",
+        titleBig = null,
+        title = null,
+        conversationTitle = null,
+      ),
+    )
+  }
+
   @Test fun messengerIgnoresSafeDirectMessages() {
     assertNull(
       NotificationInput.select(

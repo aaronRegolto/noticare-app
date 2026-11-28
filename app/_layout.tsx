@@ -10,6 +10,7 @@ import { AppErrorBoundary } from '@/src/components/AppErrorBoundary';
 import { UpdatePrompt } from '@/src/components/update-prompt';
 import { AppUpdateProvider } from '@/src/providers/AppUpdateProvider';
 import { AuthProvider, useAuth } from '@/src/providers/AuthProvider';
+import { CommunityNotificationIndicatorProvider } from '@/src/providers/CommunityNotificationIndicatorProvider';
 import { EventSync } from '@/src/providers/EventSync';
 import { OnboardingProvider, useOnboarding } from '@/src/providers/OnboardingProvider';
 import { SubscriptionProvider } from '@/src/providers/SubscriptionProvider';
@@ -80,18 +81,20 @@ function ThemedNavigation() {
 export default function RootLayout() {
   return (
     <AppErrorBoundary>
-      <AppThemeProvider>
-        <AuthProvider>
-          <SubscriptionProvider>
-            <EventSync />
-            <OnboardingProvider>
-              <AppUpdateProvider>
-                <ThemedNavigation />
-              </AppUpdateProvider>
-            </OnboardingProvider>
-          </SubscriptionProvider>
-        </AuthProvider>
-      </AppThemeProvider>
+      <CommunityNotificationIndicatorProvider>
+        <AppThemeProvider>
+          <AuthProvider>
+            <SubscriptionProvider>
+              <EventSync />
+              <OnboardingProvider>
+                <AppUpdateProvider>
+                  <ThemedNavigation />
+                </AppUpdateProvider>
+              </OnboardingProvider>
+            </SubscriptionProvider>
+          </AuthProvider>
+        </AppThemeProvider>
+      </CommunityNotificationIndicatorProvider>
     </AppErrorBoundary>
   );
 }

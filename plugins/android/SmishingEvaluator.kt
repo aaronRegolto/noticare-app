@@ -7,11 +7,11 @@ import java.util.Locale
 import kotlin.math.min
 
 /**
- * Kotlin mirror of src/features/detection/rules.ts (bundle 2026.10.26).
+ * Kotlin mirror of src/features/detection/rules.ts (bundle 2026.11.29).
  * Both implementations are deterministic, offline, and make no network request.
  */
 object SmishingEvaluator {
-  const val RULE_VERSION = "2026.10.26"
+  const val RULE_VERSION = "2026.11.29"
   private const val scoreCap = 100
   private const val suspiciousThreshold = 1
   private const val dangerousThreshold = 60
@@ -81,6 +81,12 @@ object SmishingEvaluator {
     "Request for a secret code or account information",
     "The message asks you to provide an OTP, password, PIN, or account details.",
     30,
+  )
+  private val personalInformationRequest = Rule(
+    "personal-information-request",
+    "Request for personal information",
+    "The message asks you to provide personal details such as your name, address, or phone number.",
+    0,
   )
   private val accountWarning = Rule(
     "account-warning",
@@ -211,6 +217,15 @@ object SmishingEvaluator {
       true,
     ),
     TextRule(
+      personalInformationRequest,
+      listOf(
+        insensitive("""\b(?:please\s+)?(?:provide|submit|send|share|give|enter|confirm|update)\s+(?:(?:us|me)\s+)?(?:(?:your|the)\s+)?(?:personal\s+)?(?:details?|information|data|particulars)\b"""),
+        insensitive("""\b(?:please\s+)?(?:provide|submit|send|share|give)\s+(?:(?:us|me)\s+)?(?:(?:your|the)\s+)?(?:full\s+name|first\s+and\s+last\s+name|address|phone(?:\s+number)?|mobile\s+number|contact\s+details?)\b"""),
+        insensitive("""\b(?:pakibigay|paki[-\s]?send|ibigay|ipadala|isumite|ibahagi|ilagay|magbigay)\s+(?:(?:sa\s+amin|mo|ninyo|ang|iyong|inyong)\s+){0,3}(?:personal\s+)?(?:detalye(?:\s+ng\s+(?:sarili|contact))?|impormasyon|datos|pangalan|address|numero\s+ng\s+telepono|telepono)\b"""),
+      ),
+      listOf("personal-information-request"),
+    ),
+    TextRule(
       accountWarning,
       listOf(
         insensitive("""\b(?:your\s+)?account\s+(?:has\s+been\s+|is\s+|will be\s+)?(?:suspended|locked|restricted|disabled|limited|(?:temporarily\s+)?on hold|closed)\b"""),
@@ -254,10 +269,12 @@ object SmishingEvaluator {
     TextRule(
       prizeOrRewardBait,
       listOf(
-        insensitive("""\b(?:you(?:'| a)?ve\s+won|winner|claim\s+(?:your\s+)?(?:prize|reward)|free\s+(?:cash|load|gift)|lucky\s+winner)\b"""),
+        insensitive("""\b(?:you(?:'| a)?ve\s+won|(?:lucky|selected|grand|raffle|lottery|contest|promo)\s+winner|claim\s+(?:(?:your|the)\s+)?(?:prize|reward)|free\s+(?:cash|load|gift))\b"""),
         insensitive("""\b(?:nanalo\s+ka|i[-\s]?claim|iclaim)\s+(?:ang\s+)?(?:premyo|reward|prize)\b"""),
         insensitive("""\b(?:libreng\s+(?:load|cash|pera|voucher|gift|regalo)|swerte\s+mong\s+nanalo)\b"""),
         insensitive("""\b(?:nanalo\s+ka(?:\s+ng)?|you(?:'ve|\s+have)?\s+won)\s+(?:(?:php|p|₱|rs\.?|usd|\$)\s?\d[\d,]*|\d{1,3}(?:,\d{3})+|\d{4,}|(?:a|an)\s+(?:new\s+)?(?:phone|iphone|car|motorcycle|house|laptop|prize|reward|gift))"""),
+        insensitive("""\b(?:ikaw\s+(?:ay\s+)?nanalo|nanalo\s+ka)(?:\s+ng)?\s+(?:(?:php|p|₱|rs\.?|usd|\$)\s?\d[\d,]*|\d{1,3}(?:,\d{3})+|\d{4,})\b"""),
+        insensitive("""\b(?:maa?ri|pwede|puwede)\s+(?:mo|ninyo)\s+(?:ito\s+)?i[-\s]?claim\b"""),
         insensitive("""\b(?:lottery|raffle|promo|anniversary|loyalty)\s+(?:prize|winner|reward)\b"""),
         insensitive("""\b(?:(?:mobile\s+)?number|sim)\s+(?:has\s+)?won\b"""),
         insensitive("""\bclaim\s+(?:your\s+)?free\b"""),
@@ -420,6 +437,7 @@ object SmishingEvaluator {
     Pair(Rule("account-link-combination", "Account warning with a link", "An account warning is paired with a link.", 15), listOf("account-warning", "url")),
     Pair(Rule("link-pressure-combination", "Pressure to act on a link", "The message explicitly pressures you to use a link.", 10), listOf("link-or-reply-pressure", "url")),
     Pair(Rule("bait-link-combination", "Scam bait with a link", "A prize, refund, parcel, bill, or aid claim is paired with a link.", 15), listOf("bait", "url")),
+    Pair(Rule("prize-personal-information-combination", "Prize claim requesting personal information", "A prize, refund, or other bait is paired with a request for personal information.", 25), listOf("bait", "personal-information-request")),
     Pair(Rule("credential-urgency-combination", "Secret-code request under pressure", "The message asks for sensitive information while applying urgency.", 13), listOf("credential-request", "urgency-pressure")),
     Pair(Rule("account-urgency-combination", "Urgent account warning", "The message pairs an account warning with an urgent deadline.", 10), listOf("account-warning", "urgency-pressure")),
     Pair(Rule("government-coercion-combination", "Government threat with financial consequences", "A claimed government or law-enforcement threat is paired with a threat to freeze assets or benefits.", 25), listOf("government-authority-threat", "government-benefit-freeze")),

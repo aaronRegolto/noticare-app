@@ -19,6 +19,9 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { BrandLogo } from '@/src/components/brand-logo';
 import { MessageSourceIcon } from '@/src/components/message-source-icon';
+import { HighlightedText } from '@/src/components/score-breakdown';
+import { evaluateThreat } from '@/src/features/detection';
+import { createReasonColorMap } from '@/src/features/detection/highlight-colors';
 import {
   filterMessages,
   isMessageBlocked,
@@ -213,11 +216,20 @@ function DetailModal({
   const translation = useTranslatedMessage(record?.message);
   const [showOriginal, setShowOriginal] = useState(false);
   useEffect(() => setShowOriginal(false), [record?.id]);
+  const highlights = useMemo(() => {
+    if (!record) return [];
+    if (record.highlights?.length) return record.highlights;
+    const savedReasonCodes = new Set(record.reasons.map((reason) => reason.code));
+    return (evaluateThreat(record.message).highlights ?? []).filter((span) =>
+      span.reasonCode.split(',').some((code) => savedReasonCodes.has(code)),
+    );
+  }, [record]);
   if (!record) return null;
   const tone = tones[record.level];
   const translated = translation?.status === 'translated' ? translation : null;
   // A Safe message always scores 0 (getHistoryRecord also zeroes older records), so it lists no warning signs.
   const reasons = record.level === 'safe' ? [] : record.reasons.map((reason) => localizeReason(reason, copy));
+  const reasonColors = createReasonColorMap(reasons.map((reason) => reason.code));
   return (
     <Modal visible animationType="slide" onRequestClose={onClose} presentationStyle="pageSheet">
       <SafeAreaView style={styles.modalPage}>
@@ -288,23 +300,35 @@ function DetailModal({
               </Text>
             </View>
           ) : null}
-          <View style={styles.messageBox}>
-            <Text selectable style={styles.messageText}>
-              {translated && !showOriginal ? translated.text : record.message}
-            </Text>
-          </View>
+          {translated && !showOriginal ? (
+            <View style={styles.messageBox}>
+              <Text selectable style={styles.messageText}>{translated.text}</Text>
+            </View>
+          ) : (
+            <View style={styles.messageBox}>
+              <HighlightedText
+                message={record.message}
+                highlights={highlights}
+                colors={colors}
+                reasonColors={reasonColors}
+              />
+            </View>
+          )}
           <Text style={styles.detailLabel}>{copy.warningSigns}</Text>
           {!reasons.length && <Text style={styles.reasonText}>{copy.noSignificantSigns}</Text>}
-          {reasons.map((reason) => (
-            <View style={styles.reasonRow} key={reason.code}>
-              <Ionicons name="alert-circle-outline" size={19} color="#B42318" />
-              <View style={styles.reasonCopy}>
-                <Text style={styles.reasonTitle}>{reason.label}</Text>
-                <Text style={styles.reasonText}>{reason.description}</Text>
+          {reasons.map((reason) => {
+            const reasonColor = reasonColors[reason.code] ?? tone.color;
+            return (
+              <View style={[styles.reasonRow, { borderLeftColor: reasonColor }]} key={reason.code}>
+                <Ionicons name="alert-circle-outline" size={19} color={reasonColor} />
+                <View style={styles.reasonCopy}>
+                  <Text style={styles.reasonTitle}>{reason.label}</Text>
+                  <Text style={styles.reasonText}>{reason.description}</Text>
+                </View>
+                <Text style={[styles.weight, { color: reasonColor }]}>+{reason.weight}</Text>
               </View>
-              <Text style={styles.weight}>+{reason.weight}</Text>
-            </View>
-          ))}
+            );
+          })}
           {record.urls.length ? (
             <>
               <Text style={styles.detailLabel}>LINKS FOUND</Text>
@@ -831,6 +855,8 @@ function createStyles(colors: ThemeColors) {
       backgroundColor: colors.surface,
       borderWidth: 1,
       borderColor: colors.border,
+      borderLeftWidth: 4,
+      borderLeftColor: colors.border,
       borderRadius: 10,
       paddingHorizontal: 12,
       flexDirection: 'row',

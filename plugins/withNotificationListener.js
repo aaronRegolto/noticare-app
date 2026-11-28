@@ -463,6 +463,7 @@ function writeGeneratedSources(androidRoot, packageName) {
     ['NotificationInputTest.kt', path.join(testSourceRoot, 'bridge', 'NotificationInputTest.kt')],
     ['ModelEvaluationTest.kt', path.join(testSourceRoot, 'bridge', 'ModelEvaluationTest.kt')],
     ['BlockedMessageStoreTest.kt', path.join(testSourceRoot, 'bridge', 'BlockedMessageStoreTest.kt')],
+    ['BlockedSenderStoreTest.kt', path.join(testSourceRoot, 'bridge', 'BlockedSenderStoreTest.kt')],
     ['ProcessSafeFileLockTest.kt', path.join(testSourceRoot, 'bridge', 'ProcessSafeFileLockTest.kt')],
     ['WarningCopyTest.kt', path.join(testSourceRoot, 'bridge', 'WarningCopyTest.kt')],
     ['MessageCategoriesTest.kt', path.join(testSourceRoot, 'bridge', 'MessageCategoriesTest.kt')],

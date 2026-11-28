@@ -129,7 +129,7 @@ export default function SettingsScreen() {
   const [saving, setSaving] = useState(false);
   const [defaultBrowserActive, setDefaultBrowserActive] = useState<boolean | null>(null);
   const translation = useMessageTranslationSettings();
-  const [sheet, setSheet] = useState<'alerts' | 'language' | 'appearance' | null>(null);
+  const [sheet, setSheet] = useState<'alerts' | 'language' | 'appearance' | 'blocked-senders' | null>(null);
   const [blockedSenders, setBlockedSenders] = useState<BlockedSender[]>([]);
 
   // Check the language pack (and finish a download that was waiting for Wi-Fi) when Settings opens.
@@ -307,7 +307,7 @@ export default function SettingsScreen() {
     [saving, status, colors],
   );
 
-  const changeMonitoredApp = useCallback(
+  const updateMonitoredApp = useCallback(
     async (sourceId: MonitoredAppId, enabled: boolean) => {
       if (saving || !status) return;
       if (enabled && !status.notificationAccessGranted) {
@@ -341,6 +341,25 @@ export default function SettingsScreen() {
       }
     },
     [saving, status],
+  );
+
+  const changeMonitoredApp = useCallback(
+    (sourceId: MonitoredAppId, enabled: boolean) => {
+      if (sourceId !== 'messenger' || !enabled) {
+        void updateMonitoredApp(sourceId, enabled);
+        return;
+      }
+
+      Alert.alert(
+        'Before you enable Messenger scanning',
+        'Android Notification Access lets NotiCare read Messenger notification previews when they are available; it cannot open your Messenger inbox. Previews are checked on this device for phishing and threat patterns and are not uploaded during scanning. Only a matching preview can trigger a warning. If you choose Block & Report, the message you select is sent for community review.',
+        [
+          { text: 'Cancel', style: 'cancel' },
+          { text: 'Continue', onPress: () => void updateMonitoredApp(sourceId, enabled) },
+        ],
+      );
+    },
+    [updateMonitoredApp],
   );
 
   const changeWarningStyle = useCallback(
@@ -509,9 +528,9 @@ export default function SettingsScreen() {
   const linkProtection = !isNativeLinkHandlerAvailable()
     ? { value: 'Unavailable', tone: 'muted' as const, subtitle: 'Install the Android app to use this.' }
     : defaultBrowserActive === null
-      ? { value: 'Checking…', tone: 'muted' as const, subtitle: 'Checks links, then opens them directly' }
+      ? { value: 'Checking…', tone: 'muted' as const, subtitle: 'Checks browser links; in-app browsers may bypass it' }
       : defaultBrowserActive
-        ? { value: 'On', tone: 'positive' as const, subtitle: 'Checks links, then opens them directly' }
+        ? { value: 'On', tone: 'positive' as const, subtitle: 'Checks browser links; in-app browsers may bypass it' }
         : { value: 'Off', tone: 'warning' as const, subtitle: "Links aren't checked yet" };
   const primaryCarrier = session?.user.phone ? detectPhilippineCarrier(session.user.phone) : null;
   const languageLabel = MESSAGE_LANGUAGE_OPTIONS.find((option) => option.value === translation.language)?.label;
@@ -591,7 +610,7 @@ export default function SettingsScreen() {
                   ? 'Not installed on this device'
                   : app.id === 'sms'
                     ? 'Default messages app'
-                    : 'Scan notification previews when available'
+                    : 'Check previews on-device for phishing and threats'
               }
               accessory={
                 <Switch
@@ -611,46 +630,6 @@ export default function SettingsScreen() {
               Choose the apps to monitor. Turn on Real-Time Scanning above to start checking their notifications.
             </Text>
           )}
-          <SettingsSection title="Blocked senders" colors={colors}>
-            {blockedSenders.length ? (
-              blockedSenders.map((sender) => (
-                <SettingsItem
-                  key={sender.hash}
-                  icon="ban-outline"
-                  title={sender.sender}
-                  subtitle="Future matching messages are suppressed"
-                  accessory={
-                    <Pressable
-                      onPress={() => {
-                        Alert.alert(
-                          'Unblock this sender?',
-                          `${sender.sender} will be allowed to show NotiCare alerts again.`,
-                          [
-                            { text: 'Cancel', style: 'cancel' },
-                            {
-                              text: 'Unblock',
-                              onPress: () =>
-                                void unblockSender(sender.hash)
-                                  .then(async () => setBlockedSenders(await getBlockedSenders()))
-                                  .catch(() => Alert.alert('Unable to unblock', 'Please try again.')),
-                            },
-                          ],
-                        );
-                      }}
-                      accessibilityRole="button"
-                      accessibilityLabel={`Unblock ${sender.sender}`}
-                      hitSlop={8}
-                    >
-                      <Text style={styles.sourceHelp}>Unblock</Text>
-                    </Pressable>
-                  }
-                  colors={colors}
-                />
-              ))
-            ) : (
-              <Text style={styles.sourceHelp}>No senders are blocked. Block a sender from a Messages alert.</Text>
-            )}
-          </SettingsSection>
           {statusError ? (
             <SettingsAlert
               message={statusError}
@@ -694,7 +673,7 @@ export default function SettingsScreen() {
           />
           {defaultBrowserActive === false ? (
             <SettingsAlert
-              message="Make NotiCare your default browser to check links Android sends to a browser. Checked links open directly without a browser-choice menu. Facebook or Messenger may keep taps inside their built-in browser unless you enable an external-links option there."
+              message="Make NotiCare your default browser to check links Android sends to a browser. Some apps use built-in browsers and bypass this check; enable their open-links-externally option to route those links through NotiCare."
               actionLabel="Set as default browser"
               onAction={() => void enableLinkProtection()}
               colors={colors}
@@ -706,6 +685,17 @@ export default function SettingsScreen() {
             value={status?.fullScreenWarnings ? 'Full-screen' : 'Banner'}
             onPress={() => setSheet('alerts')}
             disabled={!status}
+            colors={colors}
+          />
+          <SettingsItem
+            icon="ban-outline"
+            title="Blocked senders"
+            subtitle={
+              blockedSenders.length
+                ? `View or unblock ${blockedSenders.length} blocked sender${blockedSenders.length === 1 ? '' : 's'}`
+                : 'No senders are blocked'
+            }
+            onPress={() => setSheet('blocked-senders')}
             colors={colors}
           />
           {status?.fullScreenWarnings && status.overlayPermitted === false ? (
@@ -827,6 +817,54 @@ export default function SettingsScreen() {
           ) : null}
         </SettingsSection>
       </ScrollView>
+
+      <OptionSheet
+        visible={sheet === 'blocked-senders'}
+        fullScreen
+        title="Blocked senders"
+        description="Blocked senders won't show NotiCare alerts. Unblock a sender to allow future alerts again."
+        onClose={() => setSheet(null)}
+        colors={colors}
+      >
+        {blockedSenders.length ? (
+          blockedSenders.map((sender) => (
+            <SettingsItem
+              key={sender.hash}
+              icon="ban-outline"
+              title={sender.sender}
+              subtitle="Future matching messages are suppressed"
+              accessory={
+                <Pressable
+                  onPress={() => {
+                    Alert.alert(
+                      'Unblock this sender?',
+                      `${sender.sender} will be allowed to show NotiCare alerts again.`,
+                      [
+                        { text: 'Cancel', style: 'cancel' },
+                        {
+                          text: 'Unblock',
+                          onPress: () =>
+                            void unblockSender(sender.hash)
+                              .then(async () => setBlockedSenders(await getBlockedSenders()))
+                              .catch(() => Alert.alert('Unable to unblock', 'Please try again.')),
+                        },
+                      ],
+                    );
+                  }}
+                  accessibilityRole="button"
+                  accessibilityLabel={`Unblock ${sender.sender}`}
+                  hitSlop={8}
+                >
+                  <Text style={styles.sourceHelp}>Unblock</Text>
+                </Pressable>
+              }
+              colors={colors}
+            />
+          ))
+        ) : (
+          <Text style={styles.sourceHelp}>No senders are blocked. Block a sender from a Messages alert.</Text>
+        )}
+      </OptionSheet>
 
       <OptionSheet
         visible={sheet === 'alerts'}

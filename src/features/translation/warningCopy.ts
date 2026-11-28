@@ -193,6 +193,10 @@ export const TAGALOG_WARNING_COPY: WarningCopy = {
       'Hinihingi ang lihim na code o impormasyon ng account',
       'Hinihingi ng mensahe ang iyong OTP, password, PIN, o detalye ng account.',
     ],
+    'personal-information-request': [
+      'Hiling ng personal na impormasyon',
+      'Hinihiling ng mensahe ang mga detalye tulad ng buong pangalan, address, o numero ng telepono.',
+    ],
     'account-warning': [
       'Babala tungkol sa account',
       'Sinasabi ng mensahe na naka-suspend, naka-lock, pansamantalang naka-hold, o kailangang i-verify ang isang account.',
@@ -325,6 +329,10 @@ export const TAGALOG_WARNING_COPY: WarningCopy = {
     'bait-link-combination': [
       'Pain ng scam na may link',
       'May premyo, refund, padala, bill, o ayuda na may kasamang link.',
+    ],
+    'prize-personal-information-combination': [
+      'Alok na may hiling ng personal na impormasyon',
+      'May premyo, refund, o iba pang pang-akit ang mensahe at hinihingi rin ang personal na impormasyon.',
     ],
     'credential-urgency-combination': [
       'Hinihingi ang lihim na code nang minamadali',

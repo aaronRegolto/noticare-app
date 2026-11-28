@@ -57,7 +57,16 @@ class LinkWarningActivity : Activity() {
             dangerous -> DANGER
             else -> CAUTION
         }
-        setContentView(build(LinkWarningCopy.forContext(this), result, safe, dangerous, accent))
+        setContentView(
+            build(
+                LinkWarningCopy.forContext(this),
+                result,
+                safe,
+                dangerous,
+                accent,
+                result.effectiveUrl ?: url,
+            ),
+        )
         // After setContentView: the window has no decor view (and no insets controller) before it.
         useDarkSystemBarIcons()
     }
@@ -106,6 +115,7 @@ class LinkWarningActivity : Activity() {
         safe: Boolean,
         dangerous: Boolean,
         accent: Int,
+        displayedUrl: String,
     ): ScrollView {
         val scroll = ScrollView(this).apply {
             setBackgroundColor(BACKGROUND)
@@ -146,7 +156,7 @@ class LinkWarningActivity : Activity() {
             background = rounded(Color.WHITE, 16f, accent)
             addView(label(copy.website, 12f, MUTED, true).apply { gravity = Gravity.START })
             addView(TextView(this@LinkWarningActivity).apply {
-                text = highlightedUrl(url)
+                text = highlightedUrl(displayedUrl)
                 textSize = 15f
                 setTextColor(INK)
                 setLineSpacing(0f, 1.15f)

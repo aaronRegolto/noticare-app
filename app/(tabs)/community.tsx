@@ -18,6 +18,7 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { BrandLogo } from '@/src/components/brand-logo';
+import { useCommunityNotificationIndicator } from '@/src/providers/CommunityNotificationIndicatorProvider';
 import {
   CommunityNotificationPermissionError,
   CommunityNotificationSetupError,
@@ -59,13 +60,14 @@ function reportTypeLabel(type: CommunityReportType) {
     case 'threat':
       return 'Threat';
     case 'unknown':
-      return 'Unknown type';
+      return 'Reported alert';
   }
 }
 
 export default function CommunityNotificationsScreen() {
   const router = useRouter();
   const { colors } = useAppTheme();
+  const { markCommunityNotificationsRead, setCommunityScreenFocused } = useCommunityNotificationIndicator();
   const styles = useMemo(() => createStyles(colors), [colors]);
   const [entries, setEntries] = useState<CommunityReportFeedEntry[]>([]);
   const [loading, setLoading] = useState(true);
@@ -116,15 +118,27 @@ export default function CommunityNotificationsScreen() {
 
   useFocusEffect(
     useCallback(() => {
+      setCommunityScreenFocused(true);
       void load();
+      void markCommunityNotificationsRead().catch((readError) =>
+        logError('community-notification-indicator-clear-failed', readError),
+      );
       void isCommunityNotificationsEnabled()
         .then(setNotificationsEnabled)
         .catch((loadError) => logError('community-notification-preference-read-failed', loadError));
       const receivedSubscription = Notifications.addNotificationReceivedListener((notification) => {
-        if (notification.request.content.data?.screen === 'community') void load(true);
+        if (notification.request.content.data?.screen === 'community') {
+          void load(true);
+          void markCommunityNotificationsRead().catch((readError) =>
+            logError('community-notification-indicator-clear-failed', readError),
+          );
+        }
       });
-      return () => receivedSubscription.remove();
-    }, [load]),
+      return () => {
+        setCommunityScreenFocused(false);
+        receivedSubscription.remove();
+      };
+    }, [load, markCommunityNotificationsRead, setCommunityScreenFocused]),
   );
 
   const toggleNotifications = useCallback(

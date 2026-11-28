@@ -61,7 +61,7 @@ describe('offline phishing detection corpus', () => {
     }).join('\n');
     const digest = createHash('sha256').update(canonical).digest('hex');
 
-    expect(digest).toBe('6c1d175800fe0cbfc4a8ccef59e276bfdce2774dd5e64335320cd7949a1f9324');
+    expect(digest).toBe('e91e088c17906868ae545312df61e597f074f832684efeae1076ad67dd51236f');
   });
 });
 

@@ -7,6 +7,8 @@ import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.text.Spannable
 import android.text.SpannableString
+import android.text.style.BackgroundColorSpan
+import android.text.style.ForegroundColorSpan
 import android.text.style.UnderlineSpan
 import android.view.Gravity
 import android.view.WindowManager
@@ -22,6 +24,35 @@ import android.widget.TextView
 object ThreatWarningView {
   val danger = Color.rgb(190, 45, 42)
   private val caution = Color.rgb(178, 103, 0)
+  private val signColors = intArrayOf(
+    Color.rgb(180, 83, 9),
+    Color.rgb(29, 78, 216),
+    Color.rgb(109, 40, 217),
+    Color.rgb(15, 118, 110),
+    Color.rgb(190, 35, 60),
+    Color.rgb(77, 124, 15),
+    Color.rgb(162, 28, 175),
+    Color.rgb(3, 105, 161),
+  )
+  private val baitEvidenceCodes = setOf(
+    "prize-or-reward-bait",
+    "refund-bait",
+    "parcel-delivery-bait",
+    "unpaid-bill-pressure",
+    "government-aid-impersonation",
+    "advance-fee-request",
+  )
+  private val combinationEvidenceRequirements = mapOf(
+    "credential-link-combination" to listOf(setOf("credential-request"), setOf("url")),
+    "account-link-combination" to listOf(setOf("account-warning"), setOf("url")),
+    "link-pressure-combination" to listOf(setOf("link-or-reply-pressure"), setOf("url")),
+    "bait-link-combination" to listOf(baitEvidenceCodes, setOf("url")),
+    "prize-personal-information-combination" to listOf(baitEvidenceCodes, setOf("personal-information-request")),
+    "credential-urgency-combination" to listOf(setOf("credential-request"), setOf("urgency-pressure")),
+    "account-urgency-combination" to listOf(setOf("account-warning"), setOf("urgency-pressure")),
+    "government-coercion-combination" to listOf(setOf("government-authority-threat"), setOf("government-benefit-freeze")),
+    "bonus-offer-link-combination" to listOf(setOf("high-value-bonus-offer"), setOf("url")),
+  )
   // Matches the Safe badge in the History screen.
   val safe = Color.rgb(8, 118, 83)
 
@@ -40,6 +71,23 @@ object ThreatWarningView {
       dangerous -> danger
       isSafe -> safe
       else -> caution
+    }
+    val colorsByReason: MutableMap<String, Int> = if (isSafe) {
+      mutableMapOf()
+    } else {
+      threat.result.reasons.mapIndexed { index, reason ->
+        reason.code to signColors[index % signColors.size]
+      }.toMap().toMutableMap()
+    }
+    if (!isSafe) {
+      val urlCombinationColor = threat.result.reasons.firstOrNull { reason ->
+        combinationEvidenceRequirements[reason.code]?.any { "url" in it } == true
+      }?.let { colorsByReason[it.code] }
+      val urlIndicatorColor = threat.result.reasons.firstOrNull { reason ->
+        reason.code.startsWith("url-") || reason.code == "brand-with-unrelated-url"
+      }?.let { colorsByReason[it.code] }
+      val urlColor = urlIndicatorColor ?: urlCombinationColor
+      if (urlColor != null) colorsByReason["url"] = urlColor
     }
     val scroll = ScrollView(context).apply {
       setBackgroundColor(Color.rgb(248, 249, 252))
@@ -75,7 +123,8 @@ object ThreatWarningView {
     root.addView(context.label(subtitle, 16f, Color.rgb(82, 99, 122), false).withTop(context, 10))
 
     if (threat.result.highlights.isNotEmpty()) {
-      val highlighted = buildHighlightedMessage(threat.message, threat.result.highlights)
+      val highlights = addCombinationEvidenceSpans(threat.result.highlights, threat.result.reasons)
+      val highlighted = buildHighlightedMessage(threat.message, highlights, colorsByReason, accent)
       val messageCard = LinearLayout(context).apply {
         orientation = LinearLayout.VERTICAL
         setPadding(context.dp(16), context.dp(14), context.dp(16), context.dp(14))
@@ -128,6 +177,7 @@ object ThreatWarningView {
     }
     // Every sign is listed (not just the first few) so the points always add up to the score.
     scoredReasons.forEach { reason ->
+      val reasonColor = colorsByReason[reason.code] ?: accent
       val card = LinearLayout(context).apply {
         orientation = LinearLayout.VERTICAL
         setPadding(context.dp(16), context.dp(14), context.dp(16), context.dp(14))
@@ -136,10 +186,10 @@ object ThreatWarningView {
           orientation = LinearLayout.HORIZONTAL
           gravity = Gravity.CENTER_VERTICAL
           addView(
-            context.label(copy.reasonLabel(reason), 15f, Color.rgb(38, 59, 84), true).apply { gravity = Gravity.START },
+            context.label(copy.reasonLabel(reason), 15f, reasonColor, true).apply { gravity = Gravity.START },
             LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f),
           )
-          addView(context.label("+${reason.weight}", 15f, accent, true).apply { gravity = Gravity.END })
+          addView(context.label("+${reason.weight}", 15f, reasonColor, true).apply { gravity = Gravity.END })
         }
         addView(header)
         addView(context.label(copy.reasonDescription(reason), 14f, Color.rgb(91, 108, 130), false).apply { gravity = Gravity.START }.withTop(context, 4))
@@ -242,16 +292,91 @@ object ThreatWarningView {
     return scroll
   }
 
-  private fun buildHighlightedMessage(message: String, highlights: List<EvidenceSpan>): SpannableString {
+  private fun buildHighlightedMessage(
+    message: String,
+    highlights: List<EvidenceSpan>,
+    colorsByReason: Map<String, Int>,
+    fallbackColor: Int,
+  ): SpannableString {
     val text = SpannableString(message)
-    highlights.forEach { span ->
+    val evidenceSpans = highlights.filterNot { isCombinationReasonCode(it.reasonCode) }
+    highlights.filter { isCombinationReasonCode(it.reasonCode) }.forEach { span ->
       val start = span.start.coerceIn(0, message.length)
       val end = span.end.coerceIn(start, message.length)
       if (start >= end) return@forEach
+      val color = colorsByReason[span.reasonCode] ?: fallbackColor
+      val evidenceRanges = evidenceSpans.mapNotNull { evidence ->
+        val evidenceStart = evidence.start.coerceIn(0, message.length)
+        val evidenceEnd = evidence.end.coerceIn(evidenceStart, message.length)
+        if (evidenceStart < end && evidenceEnd > start) {
+          maxOf(start, evidenceStart) to minOf(end, evidenceEnd)
+        } else {
+          null
+        }
+      }.sortedBy { it.first }
+      var cursor = start
+      evidenceRanges.forEach { (evidenceStart, evidenceEnd) ->
+        if (cursor < evidenceStart) {
+          text.setSpan(
+            BackgroundColorSpan(Color.argb(40, Color.red(color), Color.green(color), Color.blue(color))),
+            cursor,
+            evidenceStart,
+            Spannable.SPAN_EXCLUSIVE_EXCLUSIVE,
+          )
+        }
+        cursor = maxOf(cursor, evidenceEnd)
+      }
+      if (cursor < end) {
+        text.setSpan(
+          BackgroundColorSpan(Color.argb(40, Color.red(color), Color.green(color), Color.blue(color))),
+          cursor,
+          end,
+          Spannable.SPAN_EXCLUSIVE_EXCLUSIVE,
+        )
+      }
+    }
+    evidenceSpans.forEach { span ->
+      val start = span.start.coerceIn(0, message.length)
+      val end = span.end.coerceIn(start, message.length)
+      if (start >= end) return@forEach
+      var color = fallbackColor
+      for (code in span.reasonCode.split(',')) {
+        val matchedColor = colorsByReason[code]
+        if (matchedColor != null) {
+          color = matchedColor
+          break
+        }
+      }
+      text.setSpan(
+        BackgroundColorSpan(Color.argb(62, Color.red(color), Color.green(color), Color.blue(color))),
+        start,
+        end,
+        Spannable.SPAN_EXCLUSIVE_EXCLUSIVE,
+      )
       text.setSpan(UnderlineSpan(), start, end, Spannable.SPAN_EXCLUSIVE_EXCLUSIVE)
+      text.setSpan(ForegroundColorSpan(color), start, end, Spannable.SPAN_EXCLUSIVE_EXCLUSIVE)
     }
     return text
   }
+
+  private fun addCombinationEvidenceSpans(
+    highlights: List<EvidenceSpan>,
+    reasons: List<ThreatReason>,
+  ): List<EvidenceSpan> {
+    val additions = reasons.mapNotNull { reason ->
+      val requirements = combinationEvidenceRequirements[reason.code] ?: return@mapNotNull null
+      val supporting = requirements.map { group ->
+        highlights.firstOrNull { span -> span.reasonCode.split(',').any { it in group } }
+      }
+      if (supporting.any { it == null }) return@mapNotNull null
+      val spans = supporting.filterNotNull()
+      EvidenceSpan(spans.minOf { it.start }, spans.maxOf { it.end }, reason.code)
+    }
+    return highlights + additions
+  }
+
+  private fun isCombinationReasonCode(reasonCode: String) =
+    reasonCode.split(',').any { it in combinationEvidenceRequirements }
 
   private fun Context.label(value: String, size: Float, color: Int, bold: Boolean) = TextView(this).apply {
     text = value

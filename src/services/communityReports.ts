@@ -407,6 +407,7 @@ export type ViralPhishingEntry = {
   messagePreview: string;
   detectedIn: CommunityDetectedIn[];
   reportCount: number;
+  riskScore: number | null;
 };
 
 export class ViralPhishingRankingUnavailableError extends Error {}
@@ -425,11 +426,13 @@ export async function getViralPhishingRanking(source: ReportSource, limit = 10):
   if (error) throw error;
   return (data ?? []).map((row) => {
     const detectedIn = row.detected_in.filter(isCommunityDetectedIn);
+    const recordedDetectedIn = detectedIn.filter((source) => source !== 'unknown');
     return {
       reportId: row.report_id,
       messagePreview: row.message_preview,
-      detectedIn: detectedIn.length ? detectedIn : ['unknown'],
+      detectedIn: source === 'manual' ? ['manual'] : recordedDetectedIn.length ? recordedDetectedIn : ['unknown'],
       reportCount: row.report_count,
+      riskScore: row.risk_score ?? null,
     };
   });
 }

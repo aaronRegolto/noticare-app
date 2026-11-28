@@ -101,7 +101,7 @@ object RealtimeScanPreferences {
       .catch { error ->
         if (error is IOException) emit(emptyPreferences()) else throw error
       }
-      .first()[key] ?: (sourceId == "sms")
+      .first()[key] ?: false
   }
 
   suspend fun setSourceEnabled(context: Context, sourceId: String, enabled: Boolean) {

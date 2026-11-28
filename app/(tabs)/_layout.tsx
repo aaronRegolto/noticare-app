@@ -7,10 +7,12 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Ionicons from '@expo/vector-icons/Ionicons';
 
 import { getActiveTourTab, messagesTabRef, subscribeToActiveTourTab } from '@/src/navigation/tabBarRefs';
+import { useCommunityNotificationIndicator } from '@/src/providers/CommunityNotificationIndicatorProvider';
 import { useAppTheme } from '@/src/theme/ThemeProvider';
 
 export default function TabLayout() {
   const { colors } = useAppTheme();
+  const { hasUnreadCommunityNotification } = useCommunityNotificationIndicator();
   const insets = useSafeAreaInsets();
   const activeTourTab = React.useSyncExternalStore(subscribeToActiveTourTab, getActiveTourTab, getActiveTourTab);
   return (
@@ -75,7 +77,27 @@ export default function TabLayout() {
         name="community"
         options={{
           title: 'Community',
-          tabBarIcon: ({ color }) => <Ionicons size={22} name="notifications-outline" color={color} />,
+          tabBarAccessibilityLabel: hasUnreadCommunityNotification ? 'Community, new notification' : 'Community',
+          tabBarIcon: ({ color }) => (
+            <View style={{ width: 24, height: 24 }}>
+              <Ionicons size={22} name="notifications-outline" color={color} />
+              {hasUnreadCommunityNotification ? (
+                <View
+                  style={{
+                    position: 'absolute',
+                    top: -1,
+                    right: 0,
+                    width: 8,
+                    height: 8,
+                    borderRadius: 4,
+                    borderWidth: 1,
+                    borderColor: colors.surface,
+                    backgroundColor: colors.danger,
+                  }}
+                />
+              ) : null}
+            </View>
+          ),
         }}
       />
     </Tabs>

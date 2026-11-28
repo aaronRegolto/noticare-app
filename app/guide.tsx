@@ -1,5 +1,5 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useMemo, useRef, useState } from 'react';
 import { BackHandler, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
@@ -100,6 +100,7 @@ export default function GuideScreen() {
   const styles = useMemo(() => createStyles(colors), [colors]);
   // Set when onboarding hands off here, so the guide is the first stop before the Dashboard.
   const welcome = useLocalSearchParams<{ welcome?: string }>().welcome === '1';
+  const scrollRef = useRef<ScrollView>(null);
   const leave = useCallback(() => {
     if (!welcome && router.canGoBack()) router.back();
     else router.replace('/(tabs)');
@@ -138,7 +139,7 @@ export default function GuideScreen() {
         <Text style={styles.headerTitle}>User Guide</Text>
         <View style={styles.headerSpacer} />
       </View>
-      <ScrollView contentContainerStyle={styles.content}>
+      <ScrollView ref={scrollRef} contentContainerStyle={styles.content}>
         <View style={styles.hero}>
           <Ionicons name="book-outline" size={27} color={colors.accent} />
           <View style={styles.heroText}>
@@ -150,6 +151,17 @@ export default function GuideScreen() {
             </Text>
           </View>
         </View>
+        {welcome ? (
+          <Pressable
+            onPress={() => scrollRef.current?.scrollToEnd({ animated: true })}
+            style={styles.scrollHint}
+            accessibilityRole="button"
+            accessibilityLabel="Scroll down to continue to the Dashboard"
+          >
+            <Text style={styles.scrollHintText}>Scroll down to continue</Text>
+            <Ionicons name="arrow-down-circle-outline" size={23} color={colors.accent} />
+          </Pressable>
+        ) : null}
         <View style={styles.search}>
           <Ionicons name="search" size={20} color={colors.textMuted} />
           <TextInput
@@ -217,6 +229,14 @@ function createStyles(colors: ThemeColors) {
     heroText: { flex: 1 },
     heroTitle: { color: colors.textPrimary, fontWeight: '800', fontSize: 16 },
     heroCopy: { color: colors.textSecondary, marginTop: 3 },
+    scrollHint: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'center',
+      gap: 8,
+      paddingVertical: 8,
+    },
+    scrollHintText: { color: colors.accent, fontWeight: '700', fontSize: 13 },
     search: {
       flexDirection: 'row',
       alignItems: 'center',

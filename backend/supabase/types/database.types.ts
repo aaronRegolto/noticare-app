@@ -381,6 +381,7 @@ export type Database = {
           device_id: string;
           id?: string;
           report_id: string;
+          risk_score?: number | null;
           source?: string;
           user_id: string;
         };
@@ -390,6 +391,7 @@ export type Database = {
           device_id?: string;
           id?: string;
           report_id?: string;
+          risk_score?: number | null;
           source?: string;
           user_id?: string;
         };
@@ -426,6 +428,7 @@ export type Database = {
           last_reported_at: string;
           message_hash: string;
           message_text: string;
+          risk_score: number | null;
           report_count: number;
           rule_version: string;
           sample_sender: string | null;
@@ -440,6 +443,7 @@ export type Database = {
           last_reported_at?: string;
           message_hash: string;
           message_text: string;
+          risk_score?: number | null;
           report_count?: number;
           rule_version: string;
           sample_sender?: string | null;
@@ -454,6 +458,7 @@ export type Database = {
           last_reported_at?: string;
           message_hash?: string;
           message_text?: string;
+          risk_score?: number | null;
           report_count?: number;
           rule_version?: string;
           sample_sender?: string | null;
@@ -498,6 +503,7 @@ export type Database = {
           message_preview: string;
           report_count: number;
           report_id: string;
+          risk_score: number | null;
         }[];
       };
       get_pending_community_notification_events: {

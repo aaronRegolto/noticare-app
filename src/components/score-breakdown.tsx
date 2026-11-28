@@ -5,6 +5,7 @@ import { StyleSheet, Text, View } from 'react-native';
 import type { EvidenceSpan, ThreatLevel } from '@/src/features/detection';
 import { ENGLISH_WARNING_COPY, type WarningCopy } from '@/src/features/translation';
 import type { ThemeColors } from '@/src/theme/palette';
+import { createEvidenceTextSegments, createReasonColorMap } from '@/src/features/detection/highlight-colors';
 
 type Reason = { code: string; label: string; description: string; weight: number };
 
@@ -24,41 +25,67 @@ export function HighlightedMessage({
   message,
   highlights,
   colors,
+  reasonColors,
 }: {
   message: string;
   highlights: EvidenceSpan[];
   colors: ThemeColors;
+  reasonColors?: Record<string, string>;
 }) {
   const styles = useMemo(() => createStyles(colors), [colors]);
-  const segments = useMemo(() => {
-    const sorted = highlights
-      .filter((span) => span.start >= 0 && span.end <= message.length && span.end > span.start)
-      .sort((left, right) => left.start - right.start);
-    const pieces: { text: string; highlighted: boolean }[] = [];
-    let cursor = 0;
-    sorted.forEach((span) => {
-      const start = Math.max(cursor, span.start);
-      if (start >= span.end) return;
-      if (cursor < start) pieces.push({ text: message.slice(cursor, start), highlighted: false });
-      pieces.push({ text: message.slice(start, span.end), highlighted: true });
-      cursor = span.end;
-    });
-    if (cursor < message.length) pieces.push({ text: message.slice(cursor), highlighted: false });
-    return pieces;
-  }, [highlights, message]);
+  const colorsByReason = useMemo(
+    () => reasonColors ?? createReasonColorMap(highlights.flatMap((span) => span.reasonCode.split(','))),
+    [highlights, reasonColors],
+  );
+  const hasHighlights = highlights.some(
+    (span) => span.start >= 0 && span.end <= message.length && span.end > span.start,
+  );
 
-  if (!segments.some((segment) => segment.highlighted)) return null;
+  if (!hasHighlights) return null;
   return (
     <View style={styles.highlightCard}>
       <Text style={styles.highlightTitle}>Message text that triggered the warning</Text>
-      <Text selectable style={styles.highlightText}>
-        {segments.map((segment, index) => (
-          <Text key={`${index}-${segment.text}`} style={segment.highlighted ? styles.highlightedText : undefined}>
-            {segment.text}
-          </Text>
-        ))}
-      </Text>
+      <HighlightedText message={message} highlights={highlights} colors={colors} reasonColors={colorsByReason} />
     </View>
+  );
+}
+
+export function HighlightedText({
+  message,
+  highlights,
+  colors,
+  reasonColors,
+}: {
+  message: string;
+  highlights: EvidenceSpan[];
+  colors: ThemeColors;
+  reasonColors?: Record<string, string>;
+}) {
+  const styles = useMemo(() => createStyles(colors), [colors]);
+  const colorsByReason = useMemo(
+    () => reasonColors ?? createReasonColorMap(highlights.flatMap((span) => span.reasonCode.split(','))),
+    [highlights, reasonColors],
+  );
+  const segments = useMemo(
+    () => createEvidenceTextSegments(message, highlights, colorsByReason, colors.warning),
+    [colors.warning, colorsByReason, highlights, message],
+  );
+
+  return (
+    <Text selectable style={styles.highlightText}>
+      {segments.map((segment, index) => (
+        <Text
+          key={`${index}-${segment.text}`}
+          style={[
+            segment.underlineColor ? styles.highlightedText : undefined,
+            segment.underlineColor ? { textDecorationColor: segment.underlineColor } : undefined,
+            segment.backgroundColor ? { backgroundColor: segment.backgroundColor } : undefined,
+          ]}
+        >
+          {segment.text}
+        </Text>
+      ))}
+    </Text>
   );
 }
 
@@ -81,6 +108,7 @@ export function ScoreBreakdown({
   const styles = useMemo(() => createStyles(colors), [colors]);
   // Also covers a Safe result that still carries weighted reasons, e.g. from an older native build.
   const listed = level === 'safe' ? [] : reasons;
+  const reasonColors = createReasonColorMap(listed.map((reason) => reason.code));
   const shownScore = level === 'safe' ? 0 : score;
   const rawTotal = listed.reduce((sum, reason) => sum + reason.weight, 0);
   const bandColor = { safe: colors.success, suspicious: colors.warning, dangerous: colors.danger };
@@ -90,12 +118,15 @@ export function ScoreBreakdown({
       {listed.length ? (
         listed.map((reason) => (
           <View key={reason.code} style={styles.row}>
-            <Ionicons name="alert-circle-outline" size={18} color={accent} />
+            <Ionicons name="alert-circle-outline" size={18} color={reasonColors[reason.code] ?? accent} />
             <View style={styles.copy}>
               <Text style={styles.title}>{reason.label}</Text>
               <Text style={styles.description}>{reason.description}</Text>
             </View>
-            <Text style={styles.points} accessibilityLabel={copy.pointsAccessibility(reason.weight)}>
+            <Text
+              style={[styles.points, { color: reasonColors[reason.code] ?? accent }]}
+              accessibilityLabel={copy.pointsAccessibility(reason.weight)}
+            >
               +{reason.weight}
             </Text>
           </View>
@@ -160,7 +191,6 @@ function createStyles(colors: ThemeColors) {
       color: colors.textPrimary,
       fontWeight: '700',
       textDecorationLine: 'underline',
-      textDecorationColor: colors.warning,
       backgroundColor: 'transparent',
     },
     row: { flexDirection: 'row', alignItems: 'flex-start', gap: 8, paddingVertical: 7 },

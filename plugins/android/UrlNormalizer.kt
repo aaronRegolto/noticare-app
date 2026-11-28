@@ -32,7 +32,7 @@ object UrlNormalizer {
         }
 
         val host = try {
-            URI(withScheme).host?.lowercase()?.removePrefix("www.")
+            URI(withScheme).host?.lowercase()?.removePrefix("www.")?.removeSuffix(".")
         } catch (_: Exception) {
             null
         }

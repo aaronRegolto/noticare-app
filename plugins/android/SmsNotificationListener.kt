@@ -240,6 +240,7 @@ class SmsNotificationListener : NotificationListenerService() {
       message = text,
       reasons = result.reasons,
       urls = result.urls,
+      highlights = result.highlights,
       sourcePackage = sourcePackage,
       ruleVersion = result.ruleVersion,
       level = result.level,
@@ -388,10 +389,13 @@ private object NotificationTextExtractor {
   @Suppress("DEPRECATION")
   fun extractSender(notification: Notification): String? {
     val extras = notification.extras ?: return null
-    return messagingStyleMessages(extras).asReversed().maxByOrNull { it.timestamp }?.sender?.toString()?.takeIf { it.isNotBlank() }
-      ?: extras.getCharSequence(Notification.EXTRA_TITLE_BIG)?.toString()?.takeIf { it.isNotBlank() }
-      ?: extras.getCharSequence(Notification.EXTRA_TITLE)?.toString()?.takeIf { it.isNotBlank() }
-      ?: extras.getCharSequence(Notification.EXTRA_CONVERSATION_TITLE)?.toString()?.takeIf { it.isNotBlank() }
+    return NotificationInput.selectSender(
+      isGroupConversation = extras.getBoolean(Notification.EXTRA_IS_GROUP_CONVERSATION),
+      messagingStyleSender = messagingStyleMessages(extras).asReversed().maxByOrNull { it.timestamp }?.sender?.toString(),
+      titleBig = extras.getCharSequence(Notification.EXTRA_TITLE_BIG)?.toString(),
+      title = extras.getCharSequence(Notification.EXTRA_TITLE)?.toString(),
+      conversationTitle = extras.getCharSequence(Notification.EXTRA_CONVERSATION_TITLE)?.toString(),
+    )
   }
 }
 

@@ -186,6 +186,8 @@ object WarningCopy {
     override val reasons = mapOf(
       "credential-request" to ("Hinihingi ang lihim na code o impormasyon ng account" to
         "Hinihingi ng mensahe ang iyong OTP, password, PIN, o detalye ng account."),
+      "personal-information-request" to ("Hiling ng personal na impormasyon" to
+        "Hinihiling ng mensahe ang mga detalye tulad ng buong pangalan, address, o numero ng telepono."),
       "account-warning" to ("Babala tungkol sa account" to
         "Sinasabi ng mensahe na naka-suspend, naka-lock, pansamantalang naka-hold, o kailangang i-verify ang isang account."),
       "urgency-pressure" to ("Pagmamadali" to
@@ -260,6 +262,8 @@ object WarningCopy {
         "Tahasang pinipilit ka ng mensahe na gamitin ang isang link."),
       "bait-link-combination" to ("Pain ng scam na may link" to
         "May premyo, refund, padala, bill, o ayuda na may kasamang link."),
+      "prize-personal-information-combination" to ("Alok na may hiling ng personal na impormasyon" to
+        "May premyo, refund, o iba pang pang-akit ang mensahe at hinihingi rin ang personal na impormasyon."),
       "credential-urgency-combination" to ("Hinihingi ang lihim na code nang minamadali" to
         "Humihingi ang mensahe ng sensitibong impormasyon habang minamadali ka."),
       "account-urgency-combination" to ("Madaliang babala sa account" to

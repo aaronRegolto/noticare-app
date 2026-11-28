@@ -27,29 +27,47 @@ object BlockedSenderStore {
 
   @Synchronized
   fun block(context: Context, ownerScope: String, sender: String, sourcePackage: String) {
-    val hashes = read(context, ownerScope).filter { it != hash(sender, sourcePackage) }.toMutableList()
-    hashes += hash(sender, sourcePackage)
+    val scopedHash = hash(sender, sourcePackage)
+    val hashes = read(context, ownerScope).filter { it != scopedHash }.toMutableList()
+    hashes += scopedHash
     hashes += hash(sender)
     prefs(context).edit().putString(key(ownerScope), hashes.distinct().takeLast(maxEntries).joinToString(",")).apply()
     val labels = labels(context, ownerScope).toMutableMap()
-    labels[hash(sender, sourcePackage)] = normalize(sender)
+    labels[scopedHash] = normalize(sender)
     labels[hash(sender)] = normalize(sender)
     prefs(context).edit().putString(labelKey(ownerScope), labels.entries.joinToString(";") { "${it.key}=${it.value.replace(";", " ").replace("=", " ")}" }).apply()
   }
 
   @Synchronized
   fun unblock(context: Context, ownerScope: String, senderHash: String) {
-    val remaining = read(context, ownerScope).filter { it != senderHash }
-    prefs(context).edit().putString(key(ownerScope), remaining.joinToString(",")).apply()
+    val hashes = read(context, ownerScope)
     val labels = labels(context, ownerScope).toMutableMap()
-    labels.remove(senderHash)
+    val hashesToRemove = hashesForSender(senderHash, hashes, labels)
+    val remaining = hashes.filterNot(hashesToRemove::contains)
+    prefs(context).edit().putString(key(ownerScope), remaining.joinToString(",")).apply()
+    hashesToRemove.forEach(labels::remove)
     prefs(context).edit().putString(labelKey(ownerScope), labels.entries.joinToString(";") { "${it.key}=${it.value.replace(";", " ").replace("=", " ")}" }).apply()
   }
 
   @Synchronized
-  fun list(context: Context, ownerScope: String): List<String> =
-    read(context, ownerScope).filter { it.length == 64 }.distinct()
-      .mapNotNull { senderHash -> labels(context, ownerScope)[senderHash]?.let { "$senderHash|$it" } }
+  fun list(context: Context, ownerScope: String): List<String> {
+    val senderLabels = labels(context, ownerScope)
+    val entries = read(context, ownerScope).filter { it.length == 64 }.distinct()
+      .mapNotNull { senderHash -> senderLabels[senderHash]?.let { senderHash to it } }
+    return distinctBySender(entries).map { (senderHash, sender) -> "$senderHash|$sender" }
+  }
+
+  internal fun distinctBySender(entries: List<Pair<String, String>>): List<Pair<String, String>> =
+    entries.distinctBy { normalize(it.second) }
+
+  internal fun hashesForSender(
+    senderHash: String,
+    hashes: List<String>,
+    senderLabels: Map<String, String>,
+  ): Set<String> {
+    val sender = senderLabels[senderHash]?.let(::normalize) ?: return setOf(senderHash)
+    return hashes.filter { hash -> senderLabels[hash]?.let(::normalize) == sender }.toSet() + senderHash
+  }
 
   private fun read(context: Context, ownerScope: String): List<String> =
     prefs(context).getString(key(ownerScope), null)?.split(',')?.filter { it.isNotBlank() } ?: emptyList()

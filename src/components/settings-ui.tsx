@@ -154,7 +154,7 @@ export function SettingsAlert({
   );
 }
 
-/** A bottom sheet for picking or adjusting one setting, so choices don't crowd the main list. */
+/** A sheet or full-screen panel for setting choices, so they don't crowd the main list. */
 export function OptionSheet({
   visible,
   title,
@@ -162,6 +162,7 @@ export function OptionSheet({
   onClose,
   children,
   colors,
+  fullScreen = false,
 }: {
   visible: boolean;
   title: string;
@@ -169,15 +170,33 @@ export function OptionSheet({
   onClose: () => void;
   children: ReactNode;
   colors: ThemeColors;
+  fullScreen?: boolean;
 }) {
   const styles = useStyles(colors);
   const insets = useSafeAreaInsets();
   return (
-    <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose} statusBarTranslucent>
-      <View style={styles.sheetRoot}>
-        <Pressable style={styles.backdrop} onPress={onClose} accessibilityLabel="Close" />
-        <View style={[styles.sheet, { paddingBottom: Math.max(insets.bottom, 16) }]}>
-          <View style={styles.handle} />
+    <Modal
+      visible={visible}
+      transparent={!fullScreen}
+      animationType="slide"
+      onRequestClose={onClose}
+      statusBarTranslucent
+    >
+      <View style={[styles.sheetRoot, fullScreen && styles.sheetRootFullScreen]}>
+        {fullScreen ? null : (
+          <Pressable style={styles.backdrop} onPress={onClose} accessibilityLabel="Close" />
+        )}
+        <View
+          style={[
+            styles.sheet,
+            fullScreen && styles.sheetFullScreen,
+            {
+              paddingBottom: Math.max(insets.bottom, 16),
+              paddingTop: fullScreen ? insets.top + 8 : 8,
+            },
+          ]}
+        >
+          {fullScreen ? null : <View style={styles.handle} />}
           <View style={styles.sheetHeader}>
             <Text style={styles.sheetTitle}>{title}</Text>
             <Pressable onPress={onClose} hitSlop={12} accessibilityRole="button" accessibilityLabel="Done">
@@ -185,7 +204,11 @@ export function OptionSheet({
             </Pressable>
           </View>
           {description ? <Text style={styles.sheetDescription}>{description}</Text> : null}
-          <ScrollView contentContainerStyle={styles.sheetContent} showsVerticalScrollIndicator={false}>
+          <ScrollView
+            style={fullScreen ? styles.sheetFullScreenContent : undefined}
+            contentContainerStyle={styles.sheetContent}
+            showsVerticalScrollIndicator={false}
+          >
             {children}
           </ScrollView>
         </View>
@@ -282,6 +305,7 @@ function useStyles(colors: ThemeColors) {
         alertAction: { flexDirection: 'row', alignItems: 'center', gap: 4, marginTop: 6, alignSelf: 'flex-start' },
         alertActionText: { fontSize: 13, fontWeight: '700' },
         sheetRoot: { flex: 1, justifyContent: 'flex-end' },
+        sheetRootFullScreen: { backgroundColor: colors.background },
         backdrop: { ...StyleSheet.absoluteFillObject, backgroundColor: colors.overlay },
         sheet: {
           maxHeight: '85%',
@@ -290,6 +314,14 @@ function useStyles(colors: ThemeColors) {
           borderTopRightRadius: 22,
           paddingTop: 8,
         },
+        sheetFullScreen: {
+          flex: 1,
+          maxHeight: '100%',
+          borderTopLeftRadius: 0,
+          borderTopRightRadius: 0,
+          backgroundColor: colors.background,
+        },
+        sheetFullScreenContent: { flex: 1 },
         handle: {
           alignSelf: 'center',
           width: 40,

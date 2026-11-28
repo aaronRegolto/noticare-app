@@ -1,4 +1,5 @@
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
+import { sendCommunityAlertBatch, type CommunityAlertRecipient } from '../_shared/community-alert.ts';
 
 type OutboxRow = {
   event_id: string;
@@ -8,12 +9,6 @@ type OutboxRow = {
   updated_at: string;
 };
 
-type ExpoTicket = {
-  status?: string;
-  details?: { error?: string };
-};
-
-const expoPushEndpoint = 'https://exp.host/--/api/v2/push/send';
 const pushBatchSize = 100;
 const staleClaimMs = 5 * 60 * 1000;
 const maxReportsPerHour = 20;
@@ -119,50 +114,39 @@ Deno.serve(async (request) => {
   }
 
   try {
-    const tokens: string[] = [];
+    const recipients: CommunityAlertRecipient[] = [];
     for (let offset = 0; ; offset += 1000) {
       const { data, error } = await admin
         .from('community_push_tokens')
-        .select('expo_push_token')
+        .select('user_id, expo_push_token')
         .neq('user_id', userResult.user.id)
         .order('expo_push_token')
         .range(offset, offset + 999);
       if (error) throw new Error('Unable to load notification recipients.');
-      tokens.push(...(data ?? []).map((row) => row.expo_push_token));
+      recipients.push(...(data ?? []).map((row) => ({ user_id: row.user_id, expo_push_token: row.expo_push_token })));
       if (!data || data.length < 1000) break;
     }
 
-    for (let offset = 0; offset < tokens.length; offset += pushBatchSize) {
-      const batch = tokens.slice(offset, offset + pushBatchSize);
-      const messages = batch.map((token) => ({
-        to: token,
-        title: 'New community report',
-        body: 'A suspicious message was reported. Tap to view the anonymous sender and received time.',
-        sound: 'default',
-        channelId: 'community-reports',
-        data: { screen: 'community', reportEventId: eventId },
-      }));
-      const headers: Record<string, string> = { 'Content-Type': 'application/json' };
+    let recipientCount = 0;
+    for (let offset = 0; offset < recipients.length; offset += pushBatchSize) {
+      const batch = recipients.slice(offset, offset + pushBatchSize);
       const accessToken = Deno.env.get('EXPO_ACCESS_TOKEN');
-      if (accessToken) headers.Authorization = `Bearer ${accessToken}`;
-      const response = await fetch(expoPushEndpoint, {
-        method: 'POST',
-        headers,
-        body: JSON.stringify(messages),
-      });
-      if (!response.ok) throw new Error(`Expo Push Service returned ${response.status}.`);
-
-      const result: { data?: ExpoTicket[] } = await response.json();
-      if (!Array.isArray(result.data) || result.data.length !== batch.length) {
-        throw new Error('Expo Push Service returned an invalid ticket response.');
-      }
-      for (const [index, ticket] of result.data.entries()) {
+      const { messages, tickets } = await sendCommunityAlertBatch(
+        batch,
+        userResult.user.id,
+        eventId,
+        fetch,
+        accessToken,
+      );
+      if (!messages.length) continue;
+      recipientCount += messages.length;
+      for (const [index, ticket] of tickets.entries()) {
         if (ticket.status !== 'error') continue;
         if (ticket.details?.error === 'DeviceNotRegistered') {
           const { error: deleteError } = await admin
             .from('community_push_tokens')
             .delete()
-            .eq('expo_push_token', batch[index]);
+            .eq('expo_push_token', messages[index].to);
           if (deleteError) throw new Error('Unable to remove an expired notification token.');
         } else {
           throw new Error(`Expo rejected a community alert (${ticket.details?.error ?? 'unknown error'}).`);
@@ -175,7 +159,7 @@ Deno.serve(async (request) => {
       .update({ status: 'sent', sent_at: new Date().toISOString(), updated_at: new Date().toISOString() })
       .eq('event_id', eventId);
     if (completeError) throw new Error('Unable to complete community alert delivery.');
-    return Response.json({ sent: true, recipientCount: tokens.length });
+    return Response.json({ sent: true, recipientCount });
   } catch (error) {
     const errorCode = error instanceof Error ? error.message.slice(0, 160) : 'Community alert delivery failed.';
     const { error: updateError } = await admin

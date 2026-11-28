@@ -24,6 +24,19 @@ internal object NotificationInput {
       legacySocialContextPattern.containsMatchIn(value) &&
       !legacyPhishingSignalPattern.containsMatchIn(value)
 
+  fun selectSender(
+    isGroupConversation: Boolean,
+    messagingStyleSender: String?,
+    titleBig: String?,
+    title: String?,
+    conversationTitle: String?,
+  ): String? {
+    fun clean(value: String?) = value?.trim()?.takeIf { it.isNotEmpty() }
+    val groupTitle = clean(conversationTitle)
+    if (isGroupConversation && groupTitle != null) return groupTitle
+    return clean(messagingStyleSender) ?: clean(titleBig) ?: clean(title) ?: groupTitle
+  }
+
   fun select(
     hasMessages: Boolean,
     latestMessage: String?,
