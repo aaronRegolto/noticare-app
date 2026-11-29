@@ -11,7 +11,7 @@ The Privacy section and footer link to the full policy at `https://admin.noticar
 
 Upload `index.html`, `styles.css`, `script.js`, and `assets/` to the static hosting provider. The APK is hosted as a GitHub Release asset, and the download buttons link directly to that file.
 
-The linked APK is about 230 MiB. Its direct download URL is `https://github.com/aaronRegolto/noticare-app/releases/download/v1.0.0/application-e52e4006-81ed-488c-9933-b6c9e77e692b.apk`.
+The linked APK is about 174 MiB. Its direct download URL is `https://github.com/aaronRegolto/noticare-app/releases/download/v1.0.0/application-0fa0bb38-c072-4ac8-a097-6368e83c1cca.apk`.
 
 ## Replace the APK for a later release
 
@@ -24,5 +24,5 @@ The linked APK is about 230 MiB. Its direct download URL is `https://github.com/
 The APK's current SHA-256 checksum is:
 
 ```text
-F0CEC42729A2CAB8A618641B160D979896B4332444EF26DE2E1EF24AFDD09D2F
+193DC76BB8AD7546F7E96BDA8032FE7E41816294B9DDA64140A5577CE8944BDB
 ```
