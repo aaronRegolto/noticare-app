@@ -4,6 +4,7 @@ import android.content.Context
 import androidx.datastore.core.DataStore
 import androidx.datastore.core.MultiProcessDataStoreFactory
 import androidx.datastore.core.Serializer
+import androidx.datastore.preferences.SharedPreferencesMigration
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.PreferencesSerializer
 import androidx.datastore.preferences.core.booleanPreferencesKey
@@ -51,12 +52,13 @@ private object PreferencesSerializerAdapter : Serializer<Preferences> {
   }
 }
 
-private fun preferencesStore(context: Context): DataStore<Preferences> {
+internal fun preferencesStore(context: Context): DataStore<Preferences> {
   sharedPreferencesStore?.let { return it }
   return synchronized(preferencesStoreLock) {
     sharedPreferencesStore ?: MultiProcessDataStoreFactory.create(
       serializer = PreferencesSerializerAdapter,
       produceFile = { context.preferencesDataStoreFile("noticare_preferences") },
+      migrations = listOf(SharedPreferencesMigration(context, "noticare_blocked_senders")),
       scope = CoroutineScope(SupervisorJob() + Dispatchers.IO),
     ).let(::ImmutablePreferencesDataStore).also { sharedPreferencesStore = it }
   }

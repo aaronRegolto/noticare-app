@@ -5,6 +5,7 @@ import android.content.ComponentName
 import android.service.notification.NotificationListenerService
 import android.service.notification.StatusBarNotification
 import android.util.Log
+import java.io.IOException
 import java.security.MessageDigest
 import java.util.Locale
 import kotlinx.coroutines.CoroutineScope
@@ -147,7 +148,13 @@ class SmsNotificationListener : NotificationListenerService() {
       Log.d(logTag, "drop: no sender extracted (likely a non-message status notification)")
       return
     }
-    if (BlockedSenderStore.contains(applicationContext, ownerScope, sender, sourcePackage)) {
+    val senderIsBlocked = try {
+      BlockedSenderStore.contains(applicationContext, ownerScope, sender, sourcePackage)
+    } catch (error: IOException) {
+      Log.e(logTag, "blocked sender storage unavailable; skipping notification scan", error)
+      return
+    }
+    if (senderIsBlocked) {
       cancelNotification(sbn.key)
       RealtimeScanPreferences.setLastContentStatus(applicationContext, "processed")
       Log.d(logTag, "drop: sender is blocked")

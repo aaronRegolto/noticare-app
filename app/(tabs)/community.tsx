@@ -240,9 +240,10 @@ export default function CommunityNotificationsScreen() {
         <View style={styles.notice}>
           <Ionicons name="shield-checkmark-outline" size={20} color={colors.accent} />
           <Text style={styles.noticeText}>
-            Reported messages appear below with links and contact details redacted where detected. Redaction may miss
-            personal information. Sender names are never shown; the detecting app is identified when known. Categories
-            use recorded scanner indicators; Safe-message spam labels stay on this device.
+            Reported message text appears below. NotiCare tries to hide detected links, email addresses, and phone
+            numbers, but names and addresses may still be visible. Sender identities are not shown separately; the
+            detecting app is identified when known. Categories use recorded scanner indicators; Safe-message spam labels
+            stay on this device.
           </Text>
         </View>
         {loading ? <ActivityIndicator size="large" color={colors.accent} /> : null}
@@ -286,7 +287,7 @@ export default function CommunityNotificationsScreen() {
               </Text>
               <Text style={styles.source}>Detected in {detectedInLabel(entry.detectedIn)}</Text>
             </View>
-            <Text style={styles.messageLabel}>Reported message (redacted)</Text>
+            <Text style={styles.messageLabel}>Reported message preview</Text>
             <Text style={styles.message}>{entry.messagePreview}</Text>
           </View>
         ))}

@@ -26,6 +26,7 @@ object MessageCategories {
     "credential-link-combination",
     "account-link-combination",
     "bait-link-combination",
+    "prize-personal-information-combination",
     "link-pressure-combination",
     "credential-urgency-combination",
     "account-urgency-combination",

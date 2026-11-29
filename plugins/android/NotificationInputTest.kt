@@ -83,7 +83,10 @@ class NotificationInputTest {
     val ordinaryGroupMessage =
       "In our GC, Maria is the winner of the school quiz. Cash, please send us your full name and address for the class list."
 
-    assertEquals(ThreatLevel.SUSPICIOUS, SmishingEvaluator.evaluate(prizeScam).level)
+    val result = SmishingEvaluator.evaluate(prizeScam)
+    assertEquals(ThreatLevel.SUSPICIOUS, result.level)
+    assertTrue(result.reasons.any { it.code == "prize-personal-information-combination" })
+    assertTrue("phishing" in MessageCategories.fromReasons(result.reasons))
     assertEquals(prizeScam, NotificationInput.select(true, prizeScam, null, null, emptyList(), "messenger"))
     assertEquals(ThreatLevel.SAFE, SmishingEvaluator.evaluate(ordinaryGroupMessage).level)
     assertNull(NotificationInput.select(true, ordinaryGroupMessage, null, null, emptyList(), "messenger"))

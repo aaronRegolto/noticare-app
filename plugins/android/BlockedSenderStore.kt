@@ -1,11 +1,13 @@
 package __NOTICARE_PACKAGE__.bridge
 
 import android.content.Context
+import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.stringPreferencesKey
 import java.security.MessageDigest
 import java.util.Locale
+import kotlinx.coroutines.flow.first
 
 object BlockedSenderStore {
-  private const val prefsName = "noticare_blocked_senders"
   private const val maxEntries = 1000
 
   fun normalize(sender: String): String =
@@ -18,44 +20,50 @@ object BlockedSenderStore {
       .joinToString("") { byte -> "%02x".format(Locale.ROOT, byte.toInt() and 0xff) }
   }
 
-  @Synchronized
-  fun contains(context: Context, ownerScope: String, sender: String, sourcePackage: String): Boolean {
+  suspend fun contains(context: Context, ownerScope: String, sender: String, sourcePackage: String): Boolean =
+    matchesSender(read(context, ownerScope), sender, sourcePackage)
+
+  suspend fun block(context: Context, ownerScope: String, sender: String, sourcePackage: String) {
     val scopedHash = hash(sender, sourcePackage)
     val senderHash = hash(sender)
-    return read(context, ownerScope).any { it == scopedHash || it == senderHash }
+    val hashesKey = hashesKey(ownerScope)
+    val labelsKey = labelsKey(ownerScope)
+    preferencesStore(context).edit { preferences ->
+      val hashes = parseHashes(preferences[hashesKey]).filter { it != scopedHash }.toMutableList()
+      hashes += scopedHash
+      hashes += senderHash
+      preferences[hashesKey] = hashes.distinct().takeLast(maxEntries).joinToString(",")
+
+      val labels = parseLabels(preferences[labelsKey]).toMutableMap()
+      labels[scopedHash] = normalize(sender)
+      labels[senderHash] = normalize(sender)
+      preferences[labelsKey] = encodeLabels(labels)
+    }
   }
 
-  @Synchronized
-  fun block(context: Context, ownerScope: String, sender: String, sourcePackage: String) {
-    val scopedHash = hash(sender, sourcePackage)
-    val hashes = read(context, ownerScope).filter { it != scopedHash }.toMutableList()
-    hashes += scopedHash
-    hashes += hash(sender)
-    prefs(context).edit().putString(key(ownerScope), hashes.distinct().takeLast(maxEntries).joinToString(",")).apply()
-    val labels = labels(context, ownerScope).toMutableMap()
-    labels[scopedHash] = normalize(sender)
-    labels[hash(sender)] = normalize(sender)
-    prefs(context).edit().putString(labelKey(ownerScope), labels.entries.joinToString(";") { "${it.key}=${it.value.replace(";", " ").replace("=", " ")}" }).apply()
+  suspend fun unblock(context: Context, ownerScope: String, senderHash: String) {
+    val hashesKey = hashesKey(ownerScope)
+    val labelsKey = labelsKey(ownerScope)
+    preferencesStore(context).edit { preferences ->
+      val hashes = parseHashes(preferences[hashesKey])
+      val labels = parseLabels(preferences[labelsKey]).toMutableMap()
+      val hashesToRemove = hashesForSender(senderHash, hashes, labels)
+      preferences[hashesKey] = hashes.filterNot(hashesToRemove::contains).joinToString(",")
+      hashesToRemove.forEach(labels::remove)
+      preferences[labelsKey] = encodeLabels(labels)
+    }
   }
 
-  @Synchronized
-  fun unblock(context: Context, ownerScope: String, senderHash: String) {
-    val hashes = read(context, ownerScope)
-    val labels = labels(context, ownerScope).toMutableMap()
-    val hashesToRemove = hashesForSender(senderHash, hashes, labels)
-    val remaining = hashes.filterNot(hashesToRemove::contains)
-    prefs(context).edit().putString(key(ownerScope), remaining.joinToString(",")).apply()
-    hashesToRemove.forEach(labels::remove)
-    prefs(context).edit().putString(labelKey(ownerScope), labels.entries.joinToString(";") { "${it.key}=${it.value.replace(";", " ").replace("=", " ")}" }).apply()
-  }
-
-  @Synchronized
-  fun list(context: Context, ownerScope: String): List<String> {
-    val senderLabels = labels(context, ownerScope)
-    val entries = read(context, ownerScope).filter { it.length == 64 }.distinct()
+  suspend fun list(context: Context, ownerScope: String): List<String> {
+    val preferences = preferencesStore(context).data.first()
+    val senderLabels = parseLabels(preferences[labelsKey(ownerScope)])
+    val entries = parseHashes(preferences[hashesKey(ownerScope)]).filter { it.length == 64 }.distinct()
       .mapNotNull { senderHash -> senderLabels[senderHash]?.let { senderHash to it } }
     return distinctBySender(entries).map { (senderHash, sender) -> "$senderHash|$sender" }
   }
+
+  internal fun matchesSender(hashes: Collection<String>, sender: String, sourcePackage: String): Boolean =
+    hash(sender, sourcePackage) in hashes || hash(sender) in hashes
 
   internal fun distinctBySender(entries: List<Pair<String, String>>): List<Pair<String, String>> =
     entries.distinctBy { normalize(it.second) }
@@ -69,15 +77,19 @@ object BlockedSenderStore {
     return hashes.filter { hash -> senderLabels[hash]?.let(::normalize) == sender }.toSet() + senderHash
   }
 
-  private fun read(context: Context, ownerScope: String): List<String> =
-    prefs(context).getString(key(ownerScope), null)?.split(',')?.filter { it.isNotBlank() } ?: emptyList()
+  private suspend fun read(context: Context, ownerScope: String): List<String> =
+    parseHashes(preferencesStore(context).data.first()[hashesKey(ownerScope)])
 
-  private fun key(ownerScope: String) = "sender-hashes.$ownerScope"
-  private fun labelKey(ownerScope: String) = "sender-labels.$ownerScope"
-  private fun labels(context: Context, ownerScope: String): Map<String, String> =
-    prefs(context).getString(labelKey(ownerScope), null)?.split(';')?.mapNotNull { entry ->
+  private fun hashesKey(ownerScope: String) = stringPreferencesKey("sender-hashes.$ownerScope")
+  private fun labelsKey(ownerScope: String) = stringPreferencesKey("sender-labels.$ownerScope")
+  private fun parseHashes(value: String?): List<String> = value?.split(',')?.filter { it.isNotBlank() } ?: emptyList()
+
+  private fun parseLabels(value: String?): Map<String, String> =
+    value?.split(';')?.mapNotNull { entry ->
       val parts = entry.split('=', limit = 2)
       if (parts.size == 2) parts[0] to parts[1] else null
     }?.toMap() ?: emptyMap()
-  private fun prefs(context: Context) = context.getSharedPreferences(prefsName, Context.MODE_PRIVATE)
+
+  private fun encodeLabels(labels: Map<String, String>): String =
+    labels.entries.joinToString(";") { "${it.key}=${it.value.replace(";", " ").replace("=", " ")}" }
 }

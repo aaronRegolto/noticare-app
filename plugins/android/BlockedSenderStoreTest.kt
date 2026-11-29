@@ -1,9 +1,22 @@
 package __NOTICARE_PACKAGE__.bridge
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class BlockedSenderStoreTest {
+  @Test
+  fun senderBlockMatchesAcrossSourcesUsingTheNormalizedName() {
+    val hashes = listOf(
+      BlockedSenderStore.hash("Tung Sahur", "com.android.messaging"),
+      BlockedSenderStore.hash("Tung Sahur"),
+    )
+
+    assertTrue(BlockedSenderStore.matchesSender(hashes, " tung   sahur ", "com.facebook.orca"))
+    assertFalse(BlockedSenderStore.matchesSender(hashes, "Different sender", "com.facebook.orca"))
+  }
+
   @Test
   fun listCollapsesScopedAndUnscopedHashesForTheSameSender() {
     val entries = listOf(
