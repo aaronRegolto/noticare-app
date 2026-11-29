@@ -158,9 +158,9 @@ function updateManifest(manifest) {
   );
 
   const listenerName = '.bridge.SmsNotificationListener';
-  const existingListener = services.find((entry) => entry?.$?.['android:name'] === listenerName);
+  let existingListener = services.find((entry) => entry?.$?.['android:name'] === listenerName);
   if (!existingListener) {
-    services.push({
+    existingListener = {
       $: {
         'android:name': listenerName,
         'android:exported': 'true',
@@ -173,7 +173,8 @@ function updateManifest(manifest) {
           action: [{ $: { 'android:name': 'android.service.notification.NotificationListenerService' } }],
         },
       ],
-    });
+    };
+    services.push(existingListener);
   } else {
     existingListener.$ = {
       ...existingListener.$,
